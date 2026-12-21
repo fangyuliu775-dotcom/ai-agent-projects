@@ -1,0 +1,4 @@
+# 构建和安装工具。运行已构建的可执行文件无需 Python。
+pyinstaller>=6.16,<7
+pydantic==2.14.4
+python-dotenv==1.2.4

@@ -1,0 +1,29 @@
+{
+  "competitions": {
+    "contest_name": ["竞赛名称", "比赛名称", "赛事名称", "参赛名称", "竞赛项目名称", "竞赛项目", "竞赛名", "名称", "competition name", "contest name", "competition title"],
+    "contest_prize": ["所获奖项", "获奖奖项", "获奖等级", "奖项名称", "奖项等级", "奖项", "获奖名次", "奖次", "竞赛成绩", "获奖情况", "prize", "award", "award received"],
+    "contest_level": ["赛事级别", "竞赛级别", "获奖级别", "比赛级别", "竞赛等级", "级别", "competition level"],
+    "contest_date": ["获奖年月", "获奖时间", "获奖日期", "获奖年份", "award date"],
+    "contest_issuer": ["颁奖单位", "授奖单位", "颁发机构", "颁奖机构", "颁奖方", "issuer"],
+    "contest_role": ["担任角色", "角色", "参赛角色", "团队角色", "队内角色", "role", "team role"],
+    "contest_start": ["开始时间", "参赛开始时间", "比赛开始日期", "start date"],
+    "contest_end": ["结束时间", "参赛结束时间", "比赛结束日期", "end date"],
+    "contest_details": ["描述", "竞赛描述", "赛事描述", "比赛描述", "竞赛经历描述", "参赛情况", "参赛经历描述", "获奖描述", "赛事介绍", "竞赛简介", "描述内容", "description", "competition description"]
+  },
+  "projects": {
+    "project": ["项目名称", "项目全称", "实践项目名称", "课题名称", "project name"],
+    "project_role": ["在项目中担任的角色", "项目角色", "团队角色", "担任角色", "团队中的角色", "项目中的身份", "role in project"],
+    "project_details": ["项目描述", "项目背景与内容", "项目主要内容", "项目概况", "项目简述", "项目介绍", "描述", "project overview"],
+    "project_duties": ["个人贡献", "主要职责", "承担职责", "负责内容", "本人分工", "个人职责", "个人承担的工作", "my contribution"],
+    "project_tech": ["技术栈", "使用的技术", "主要技术栈", "技术工具", "tech stack"]
+  },
+  "awards": {
+    "awards": ["荣誉称号", "奖项全称", "奖项名称", "奖励名称"],
+    "award_description": ["获奖说明", "奖项简介", "获奖事由", "描述"],
+    "award_date": ["授奖日期", "获奖时间", "授予时间"]
+  },
+  "additional_sections": {
+    "extra_title": ["其他信息标题", "补充信息标题", "条目名称", "标题"],
+    "extra_content": ["其他信息内容", "补充信息内容", "条目说明", "详细内容", "内容", "描述"]
+  }
+}

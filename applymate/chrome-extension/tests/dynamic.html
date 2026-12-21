@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>职位：前端开发工程师 | 公司：青屿科技</title>
+<style>body{font:16px/1.6 system-ui;max-width:860px;margin:auto}section,details{border:1px solid #d8d7e4;padding:16px;margin:12px;border-radius:12px}label{display:inline-block;margin:6px}button,select,input,textarea{font:inherit;margin:6px}summary{cursor:pointer}[aria-invalid=true]{border-color:red}</style>
+<h1>动态招聘表单测试</h1>
+<form>
+  <label>姓名<input id="person" required></label><label>邮箱<input id="mail" type="email"></label>
+  <input title="联系电话" id="mobile"><input required>
+  <label>期望薪资<input id="salary"></label>
+  <details><summary>教育经历</summary><div id="education"></div></details>
+  <div id="projects"></div><div id="work"></div>
+  <section><h3>荣誉奖项</h3><button type="button" id="open" aria-expanded="false" aria-controls="awards">显示更多</button><div id="awards" hidden></div></section>
+  <div id="certs"></div><div id="skills"></div><div id="languages"></div>
+  <div style="height:110vh"></div><div id="lazy"></div>
+  <button type="submit">提交申请</button><button type="button" id="delete">删除经历</button>
+</form>
+<script>
+  const by=id=>document.getElementById(id)
+  window.unsafe=0;window.changes=0
+  by('delete').onclick=()=>unsafe++
+  document.querySelector('form').onsubmit=e=>{e.preventDefault();unsafe++}
+  by('mail').onchange=()=>setTimeout(()=>by('mail').setAttribute('aria-invalid','true'),160)
+  by('mobile').onchange=()=>setTimeout(()=>by('mobile').value='',260)
+  by('open').onclick=()=>{by('awards').hidden=false;by('open').setAttribute('aria-expanded','true')}
+  window.addEventListener('scroll',()=>{if(scrollY>30)by('lazy').innerHTML='<label>工作授权<input></label>'},{once:true})
+  function repeat(id,title,action,fields,n=0,max=10){
+    function render(){
+      const root=by(id)
+      const rows=Array.from({length:n},(_,index)=>`<div data-repeat-row>${fields(index)}</div>`).join('')
+      const button=n<max?`<button type="button" class="add-btn" aria-label="${action}">＋</button>`:''
+      const content=rows+button
+      root.innerHTML=title?`<section><h3>${title}</h3>${content}</section>`:content
+      const b=root.querySelector('.add-btn')
+      if(b)b.onclick=()=>{b.disabled=true;setTimeout(()=>{n++;changes++;render()},115)}
+    }
+    render()
+  }
+  const field=(label,type='text')=>`<label>${label}<input name="${label}" type="${type}"></label>`
+  repeat('projects','项目经历','添加另一段经历',()=>field('项目名称')+field('角色')+field('开始时间','month')+field('结束时间','month')+'<label>描述<textarea></textarea></label>'+field('技术栈'),1)
+  repeat('work','工作经历','添加工作经历',()=>field('公司名称')+field('职位名称')+field('工作描述'))
+  repeat('education','','添加教育经历',()=>field('学校名称')+'<label>学历<select><option value="">请选择</option><option>本科</option><option>学士</option><option>硕士</option></select></label>'+field('专业'))
+  by('education').onchange=e=>{if(e.target.matches('select')&&!by('conditional'))setTimeout(()=>{if(!by('conditional'))by('lazy').insertAdjacentHTML('beforeend','<label id="conditional">培养方式<input required></label>')},80)}
+  repeat('awards','','添加荣誉奖项',()=>field('奖项名称')+field('颁发单位')+field('获奖时间','month')+field('描述'))
+  repeat('certs','证书','添加更多',()=>field('证书名称')+field('颁发机构')+field('获得时间','month'))
+  repeat('skills','技能','添加技能',()=>field('技能名称'),0,1)
+  repeat('languages','语言能力','添加语言',()=>field('语种')+field('熟练程度'))
+</script></html>

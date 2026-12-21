@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>模拟校招 · 简历编辑</title>
+<style>
+body{font:15px system-ui;max-width:850px;margin:auto}li{list-style:none;border:1px solid #ddd;padding:12px;margin:8px}.send_title{font-weight:bold;color:#0052d9}.info_box,.switch_box{display:flex;align-items:center;gap:10px;margin:5px}.subtitle{width:275px}.input_box{display:flex;gap:8px}.el-radio__original,.el-checkbox__original{position:absolute;opacity:0}.el-upload__input{display:none}.verify-tip-no-data{color:red}header{position:sticky;top:0;background:white;padding:12px;z-index:1}
+</style>
+<header>模拟校招 · 展开 <output id="opened">0</output> · 新增 <output id="added">0</output> · 越界 <output id="bad">0</output> <button onclick="location.reload()">复位测试页</button></header>
+<ul class="send_list"></ul>
+<script>
+const input='<div class="el-input"><input placeholder="请输入" value="PRIVATE_VALUE"></div>'
+const select='<div class="el-select"><input readonly placeholder="请选择"></div>'
+const search='<div class="select"><input type="text" class="inp el-input__inner" placeholder="请输入"><ul class="content_my"><li>PRIVATE_SEARCH</li></ul></div>'
+const dropdown='<div class="el-dropdown"><span class="el-dropdown-link" aria-haspopup="true">PRIVATE_SELECTION</span></div>'
+const date='<div class="el-date-editor"><input readonly placeholder="请选择日期"></div>'
+const upload='<div class="el-upload"><button type="button">上传</button><input type="file" class="el-upload__input" accept=".pdf"></div>'
+const choice=(name,type='radio',cls='')=>`<label class="el-${type} ${cls}" ${type==='radio'?'role="radio" aria-checked="false"':''}><span><input type="${type}" class="el-${type}__original" aria-hidden="true"></span><span class="el-${type}__label">${name}</span></label>`
+const item=(label,content=input,required=false,cls='')=>`<div class="info_box ${cls}"><div class="subtitle must">${label}${required?'<span>*</span><span class="verify-tip-no-data">未填写</span>':''}</div><div class="input_box">${content}</div></div>`
+const list=content=>`<div class="info_list">${content}</div>`
+const add=name=>`<div class="info_box"><button id="add_btn" type="button"><i class="el-icon-plus"></i><span>添加${name}</span></button></div>`
+const experience=content=>`<div class="experience_box">${content}</div>`
+const range=item('起止时间',date+date+choice('至今','checkbox','sofar_check'),true)
+const section=(title,body,none=false)=>`<li class="send_box">${none?choice('无'+title,'checkbox','no_experience'):''}<div class="send_title"><span>${title}</span><div class="title_text">填写说明</div></div><div class="send_content">${body}</div></li>`
+const education=experience(list(item('学历',select,true)+item('学校名称',search,true)+item('起止时间',date+date,true)+item('专业',search)+item('GPA-BASE')+`<div class="info_box"><button type="button" class="el-button"><i class="el-icon-arrow-down"></i><span>更多</span></button></div><div class="education_more" style="display:none">${item('导师')+item('研究方向')+item('论文')}</div>`))
+const project=i=>list(`<div class="experience_title">项目经历-${i}<button type="button">删除</button></div>`+item('项目名称',input,true)+item('在项目中担任的角色')+range+item('描述','<textarea></textarea>'))
+const awards=list(item('获奖类型',select)+item('奖项名称')+item('获奖时间',date)+item('奖项说明','<textarea></textarea>'))
+document.querySelector('ul').innerHTML=[
+ section('内推串码',input),section('简历附件',upload),
+ section('基础信息',list(item('个人照片',upload)+item('姓名',input,true)+item('性别',choice('男')+choice('女'),true)+item('个人证件',dropdown+input,true)+item('手机号码',select+input,true)+item('当前所处地','<div class="el-cascader"><input readonly></div>')+item('邮箱','<input disabled value="PRIVATE_EMAIL">'))),
+ section('意向信息',item('期望工作城市',select)+item('除上述选择外，是否还接受其他城市分配',choice('是')+choice('否'))+item('感兴趣的部门','<button type="button"><i class="el-icon-plus"></i>选择部门</button> ',false,'applicant-department')),
+ section('教育经历',education.repeat(2)+add('学历')),
+ section('实习经历',experience(list(item('公司',search)+item('职位')+range+item('描述','<textarea></textarea>'))+add('实习经历')),true),
+ section('项目经历',experience(project(1)+project(2)+add('项目经历')),true),
+ section('游戏经历',experience(list(item('游戏名称')+item('游戏时长',select))),true),
+ section('获奖信息',experience(add('获奖信息')),true),
+ section('AI应用技能',item('请列出你常用的 AI 工具&模型','<textarea></textarea>')+item('相关项目或作品链接')),
+ section('语言能力',item('外语考试/等级',dropdown+input)+item('开发语言',select)),
+ section('作品或个人主页',item('作品名称')+item('密码或提取码')+item('个人主页链接',input+'<button type="button">＋</button>')),
+ section('资料证明人',list(item('以上资料证明人')+item('证明人身份')+item('联系电话'))),
+ section('其他关键信息',item('补充信息','<textarea></textarea>')+'<div class="switch_box"><div class="switch_text">愿意接收腾讯子公司的校招信息推送</div><div class="el-switch" role="switch"><input type="checkbox" style="opacity:0">开关</div></div><button type="button">更多</button><button type="button">提交</button>')
+].join('')
+document.querySelector('ul').onclick=e=>{
+ const b=e.target.closest('button,label,.el-switch');if(!b)return
+ const more=b.parentElement.nextElementSibling
+ if(b.textContent==='更多' && more?.matches('.education_more')){more.style.display='block';b.remove();opened.value++;return}
+ if(b.textContent==='添加获奖信息'){added.value++;setTimeout(()=>b.parentElement.insertAdjacentHTML('beforebegin',awards),130);return}
+ bad.value++
+}
+</script></html>

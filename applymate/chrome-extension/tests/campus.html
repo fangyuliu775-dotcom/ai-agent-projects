@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>投递简历 - 示例校招</title>
+<style>body{max-width:800px;margin:auto;font:16px/1.6 system-ui}section,form>div{padding:16px;border:1px solid #ddd}form>div>div:first-child{font-weight:bold}input,textarea,[role=combobox]{min-width:160px;min-height:26px;border:1px solid #ccc}button{margin:8px}</style>
+<main><div class="job-title">激励策略产品实习生 - 示例业务</div><form></form></main>
+<script>
+// Synthetic fields only. Nested labels, hints, empty modules and anonymous rows mirror campus forms.
+const form=document.querySelector('form')
+const nest=(s,n=3)=>'<div>'.repeat(n)+s+'</div>'.repeat(n)
+const input='<label><div><input></div></label>', combo='<input role="combobox" readonly>', area='<textarea></textarea>'
+const row=(label,control=input,hint='')=>`<div><div><span>${label}</span></div>${hint?`<div>${hint}</div>`:''}${nest(control,4)}</div>`
+const range=(hint='')=>row('起止时间 *',`<div>${nest(input,2)}<div>至</div>${nest(input,2)}</div>`,hint)
+const repeat=(html,n)=>nest(Array.from({length:n},()=>nest(html)).join(''),4)
+const moduleBox=(title,html='',hint='',add=true)=>`<div><div><div>${title}</div><div>${hint}</div></div><div>${html}${add?'<button type="button">添加</button>':''}</div></div>`
+const project=row('项目名称 *')+row('项目角色')+range()+row('项目链接')+row('描述 *',area)
+const edu=range('无准确的毕业时间可填写预计毕业时间')+row('学历类型 *',combo)+row('学校名称 *')+row('学历 *',combo)+['学院 *','专业 *','实验室','领域方向','导师'].map(l=>row(l)).join('')
+const pair='<span>'+nest(combo,2)+nest(input,1)+'</span>'
+form.innerHTML=moduleBox('申请信息',row('内推码')+row('意向城市 *','<div role="combobox"><input></div>','最多可选 3 个城市'),'',false)+moduleBox('简历','','',false)+moduleBox('基本信息',row('姓名 *')+row('手机号码 *',pair)+row('邮箱 *')+row('个人证件 *',pair)+row('期望工作地点',combo),'请填写基本信息',false)+moduleBox('教育经历',repeat(edu,2),'请填写教育经历')+moduleBox('实习经历',repeat(row('公司名称 *')+row('职位名称 *')+range()+row('描述',area),1),'请填写实习经历')+moduleBox('工作经历')+moduleBox('项目经历',repeat(project,4),'请填写项目经历')+moduleBox('作品',row('作品链接')+row('描述',area),'请展示作品')+moduleBox('竞赛',row('竞赛名称 *',combo)+row('描述',area),'请填写竞赛记录')+moduleBox('证书')+moduleBox('语言能力',row('语言 *',combo)+row('精通程度 *',combo),'请填写语言能力')+moduleBox('自我评价')+moduleBox('社交账号')
+form.querySelector('input').value='PRIVATE_KEEP'
+</script></html>

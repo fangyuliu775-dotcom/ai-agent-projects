@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>模拟校招 · 竞赛经历</title>
+<style>body{font:16px/1.7 system-ui;max-width:680px;margin:30px auto}input,textarea,button{font:inherit;margin:8px}article{border-top:1px solid #ddd}textarea{width:80%;min-height:75px} [role=option]{padding:4px;cursor:pointer}</style>
+<form><div><div><div>竞赛</div><div>请填写竞赛记录</div></div><div id="rows"></div>
+<span id="add" style="cursor:pointer">＋ 添加竞赛</span>
+<button type="button" aria-label="删除竞赛">−</button></div><button type="submit">提交申请</button></form>
+<script>
+window.added=0;window.unsafe=0
+const form=document.querySelector('form'), rows=document.querySelector('#rows'), add=document.querySelector('#add')
+form.onsubmit=e=>{e.preventDefault();unsafe++}
+form.querySelector('[aria-label="删除竞赛"]').onclick=()=>unsafe++
+add.onclick=()=>{
+ add.disabled=true
+ setTimeout(()=>{
+  added++
+  rows.innerHTML=Array.from({length:added},(_,i)=>`<article>
+   <div><div>竞赛名称 *</div><div><input role="combobox" ${i===1?'aria-autocomplete="list"':'readonly'} aria-controls="options${i}" aria-expanded="false"></div></div>
+   <div><div>描述</div><div><textarea></textarea></div></div>
+   <div id="options${i}" role="listbox" hidden></div></article>`).join('')
+  rows.querySelectorAll('input').forEach(el=>el.onclick=()=>{
+   const list=document.getElementById(el.getAttribute('aria-controls'))
+   el.setAttribute('aria-expanded','true')
+   if(!el.readOnly && !el.value){el.oninput=()=>{if(el.value==='虚构分析竞赛')el.onclick()};return}
+   setTimeout(()=>{
+    list.hidden=false
+    list.replaceChildren(...['示范数据大赛','虚构分析竞赛','青屿商业挑战赛（海外赛区）'].map(label=>{
+     const option=document.createElement('div'); option.setAttribute('role','option');option.textContent=label
+     option.onclick=()=>{el.value=label;el.setAttribute('aria-expanded','false');list.hidden=true}
+     return option
+    }))
+   },125)
+  })
+  add.disabled=false
+ },90)
+}
+</script></html>

@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>阶段 02 · 栏目内字段核对</title>
+<style>body{font:16px/1.7 system-ui;max-width:780px;margin:32px auto;color:#312c49}section{padding:12px 24px;border:1px solid #ddd;border-radius:10px;margin:16px}h2{font-size:18px}section>div,label{display:block;margin-block:10px}input,select,textarea,[role=combobox],[contenteditable]{padding:6px;border:1px solid #aba8bd;border-radius:6px} [role=checkbox],[role=radio]{display:inline-block;padding:4px 12px}output{color:#5930ba}</style>
+<header>网页操作 <output>0</output> 次 · 仅使用「只读扫描栏目和字段」</header>
+<form>
+<section><h2>基本资料</h2>
+<div><label for="candidate">姓名 *</label><input id="candidate" value="PRIVATE_NAME"></div>
+<div><span>手机号码 *</span><div><select><option>+86</option><option>+1</option></select><input type="tel"></div></div>
+<div><span>身份证件</span><div><select><option>身份证</option><option>护照</option></select><input></div></div>
+<div><span id="cities">意向城市</span><div role="combobox" aria-labelledby="cities" aria-controls="place" aria-expanded="false" aria-required="true"><span class="selected-value">PRIVATE_CITY</span><input type="search"></div></div>
+<div role="radiogroup" aria-label="到岗方式" aria-required="true"><div role="radio" aria-label="现场"><input type="radio" name="mode">现场</div><div role="radio" aria-label="远程"><input type="radio" name="mode">远程</div></div>
+<div role="group" aria-label="可用语言"><span role="checkbox" aria-label="中文">中文</span><span role="checkbox" aria-label="英语">英语</span></div>
+</section>
+<section><h2>教育经历</h2>
+<div><span>学校名称 *</span><div class="ant-select"><input type="search" role="combobox" aria-controls="schools" placeholder="搜索"><span class="ant-select-selection-item">PRIVATE_SCHOOL</span></div></div>
+<div><span>专业类别</span><div class="el-cascader"><input readonly><span class="el-select__selected-item">PRIVATE_MAJOR</span></div></div>
+<div><span>GPA *</span><div><input type="number" step="0.01"> / <input type="number"></div></div>
+<div><span>在校时间 *</span><div><input type="month"> 至 <input type="month"></div></div>
+<div data-field><span>研究方法与工具 *</span><div><textarea>PRIVATE_NOTES</textarea></div></div>
+</section>
+<section><h2>项目经历</h2>
+<div data-repeat-row><label>项目名称<input></label><div><span>项目时间</span><div><input type="date"><input type="date"></div></div></div>
+<div data-repeat-row><label>项目名称<input></label><div><span>项目时间</span><div><input type="date"><input type="date"></div></div></div>
+<div class="form-item"><span>项目介绍</span><div contenteditable="true"><p>PRIVATE_BODY</p></div></div>
+</section>
+<section><h2>其他信息</h2>
+<div class="form-row"><span>技能标签</span><div class="ant-select ant-select-multiple"><span class="ant-select-selection-item">PRIVATE_SKILL</span><input role="combobox" aria-controls="tags"></div></div>
+<div><input type="password" aria-label="登录密码"><input autocomplete="one-time-code"><input type="hidden" value="PRIVATE_HIDDEN"></div>
+<div><input><input></div>
+</section>
+</form>
+<div id="place" role="listbox" hidden><div role="option">上海</div><div role="option">杭州</div><div role="option" aria-disabled="true">不可选</div></div>
+<div id="tags" role="listbox" aria-multiselectable="true" hidden><div role="option">数据分析</div><div role="option">用户研究</div></div>
+<script>for(const name of ['click','change','submit','input','focusin'])document.addEventListener(name,e=>{e.preventDefault();document.querySelector('output').value++},true)</script></html>

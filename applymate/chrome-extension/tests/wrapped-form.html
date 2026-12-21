@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>包装式招聘表单测试</title></head>
+<body>
+<main class="job-apply-page">
+  <section class="resume-form-group">
+    <div class="group-title">附件简历</div>
+    <div class="group-content-wrapper"><div class="group-content"><div class="upload-resume">
+      <div class="upload-resume-title">请上传您的简历</div>
+      <span class="ant-upload" role="button" tabindex="0">
+        <input type="file" name="resume" accept=".pdf,.docx" style="display:none">
+        <button type="button">上传简历</button>
+      </span>
+      <input type="file" name="hidden-standalone" hidden>
+      <span class="ant-upload" role="button" tabindex="0">
+        <input type="file" name="disabled-trigger" hidden>
+        <button type="button" disabled>禁止上传</button>
+      </span>
+    </div></div></div>
+  </section>
+  <section class="resume-form-group">
+    <div class="group-title">基本信息<span>*</span></div>
+    <div class="no-form-item" name="form-item-name"><div><span class="no-form-item-label required">姓名<span>*</span></span><span class="no-form-item-control"><span><span><input name="name" placeholder="请输入"></span></span></span></div></div>
+    <div class="no-form-item" name="form-item-phoneInternationalCode"><div><span class="no-form-item-label"></span><span class="no-form-item-control"><span><span><div role="combobox" aria-expanded="false" aria-controls="country-options" tabindex="0"><span>PRIVATE_CURRENT_REGION</span></div></span></span></span></div></div>
+    <div class="no-form-item" name="form-item-phone"><div><span class="no-form-item-label required">电话</span><span class="no-form-item-control"><span><span><input name="phone" value="PRIVATE_NUMBER" required></span></span></span></div></div>
+    <div class="no-form-item" name="form-item-email"><div><span class="no-form-item-label required">邮箱</span><span class="no-form-item-control"><span><span><input name="email" required></span></span></span></div></div>
+    <div class="no-form-item"><div><span class="no-form-item-label">验证码</span><span class="no-form-item-control"><span><span><input name="internal" value="PRIVATE_OTP" aria-label="确认"></span></span></span></div></div>
+  </section>
+  <section class="resume-form-group"><div class="group-title">教育经历</div><div class="no-content-plus-btn" tabindex="0">添加</div></section>
+  <section class="resume-form-group"><div class="group-title">自我评价</div><div><span>描述</span><textarea>PRIVATE_ABOUT</textarea></div></section>
+</main>
+<script>
+  document.querySelector('[role="combobox"]').addEventListener('click', (event) => {
+    event.currentTarget.setAttribute('aria-expanded', 'true');
+    if (document.getElementById('country-options')) return;
+    const list = document.createElement('ul');
+    list.id = 'country-options';
+    list.setAttribute('role', 'listbox');
+    list.innerHTML = '<li role="option">示例地区 A</li><li role="option">示例地区 B</li>';
+    document.body.append(list);
+  });
+</script>
+</body>
+</html>

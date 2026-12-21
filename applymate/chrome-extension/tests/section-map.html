@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>栏目地图 · 匿名校招模拟</title>
+<style>body{margin:24px auto;max-width:940px;font:16px/1.6 system-ui;color:#272539}main{display:flex;gap:18px}nav{position:sticky;top:10px;align-self:flex-start;min-width:150px}nav a{display:block}form{flex:1}form>div{border:1px solid #ddd;padding:14px;margin-bottom:8px}form>div>div:first-child{font-weight:600}a[role=button]{color:#5536cb;cursor:pointer}header{margin-bottom:18px}</style>
+<header>只读测试 · 12 栏 · 8 个添加入口 · 网页操作 <output>0</output> 次</header>
+<main><nav></nav><form></form></main>
+<footer><section><h2>热门职位</h2><button>查看</button></section></footer>
+<script>
+const names=['招聘信息来源','简历附件','基本信息','教育经历','实习经历','校园经历','项目经历','荣誉奖励','论文/期刊','发明成果专利','语言/证书/技能','其他信息']
+const ids=['source','attachment','info','edu','experience','campus','program','honor','thesis','patent','skill','upoad']
+document.querySelector('nav').innerHTML=names.map((name,i)=>`<a href="#${ids[i]}"><span>${name}</span></a>`).join('')+'<a href="#missing">首页</a>'
+const parts=['<label>渠道<select><option>请选择</option></select></label>', '<span role="button"><input type="file" hidden><a>更新</a></span>', '<label>姓名<input value="PRIVATE_NAME"></label>', '<label>学校名称<input></label>']
+document.querySelector('form').innerHTML=names.map((name,i)=>`<div class="gridContainer___x" id="${ids[i]}"><div class="titleContainer___y"><span>${name}</span></div><div>${parts[i]||''}${i>=3&&i<=10?'<a role="button" aria-disabled="false"><span>+ 添加</span></a>':''}</div></div>`).join('')
+for(const event of ['click','input','change','submit','toggle'])document.addEventListener(event,e=>{e.preventDefault();document.querySelector('output').value++},true)
+</script></html>

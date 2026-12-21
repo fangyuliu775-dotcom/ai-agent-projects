@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>04 · 首次识别校招栏目</title>
+<style>
+body{font:16px/1.6 system-ui;color:#25233b;background:#f4f4fb;margin:24px auto;max-width:780px;padding:0 16px}h1{font-size:24px}h2,h3{margin:0;font-size:17px}aside{position:sticky;top:0;background:#302753;color:white;display:flex;gap:14px;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:12px;z-index:1}section,form>div{background:white;border-radius:12px;padding:14px 18px;margin:12px 0}button,.ud-icon,.text-action,.collapse-header,.fieldAddIcon,.css-plus{color:#5532bf;cursor:pointer;background:#f1ecff;border:0;padding:6px 12px;border-radius:8px;font:inherit;display:inline-flex;align-items:center;gap:6px}svg{width:18px;height:18px;stroke:currentColor;stroke-width:2}.titleRow{display:flex;align-items:center;justify-content:space-between;font-weight:bold}.css-plus:before{content:'+'}label{margin-right:12px;display:inline-grid}input,textarea{font:inherit;max-width:200px}#blocked button{color:#964132;background:#fff3e5}p{margin:4px 0;color:#655d77;font-size:14px}</style>
+<h1>04 · 首次识别校招栏目</h1>
+<p>不手动展开，直接点击 ApplyMate 的「识别当前页面」。预期：竞赛 1 条、共展开 9 处、越界 0 次，累计 13 项。再次识别，计数不变。</p>
+<aside>竞赛 <b id="contestCount">0</b> 共展开 <b id="opened">0</b> 越界 <b id="bad">0</b><button type="button" onclick="location.reload()">复位</button></aside>
+<form>
+<section><h2>基本信息</h2><label>姓名<input value="PRIVATE_APPLICANT"></label></section>
+<div><div class="titleRow"><div>竞赛</div><div class="ud-icon" id="contestPlus"><span aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 3V17M3 10H17"/></svg></span></div></div><div class="body"></div></div>
+<div><div><div>自我评价</div><p>请填写自我评价</p></div><div class="text-action" id="intro"><span>＋</span><span>添加</span></div></div>
+<section><h3>志愿服务</h3><button type="button" id="volunteer"><span>新增一段志愿服务</span></button></section>
+<section><h3>学术论文</h3><button type="button" id="paper"><span class="ud__icon-plus" aria-hidden="true"><svg><use href="#plus"/></svg></span></button></section>
+<section><h3>科研成果</h3><button type="button" id="research" aria-expanded="false" aria-controls="hiddenResearch">＋</button><div id="hiddenResearch" hidden><label>成果标题<input></label></div></section>
+<section><h3>海外交流</h3><div class="collapse-header" aria-controls="exchange"><span>海外交流</span><i class="arrow-down"></i></div><div id="exchange" hidden><label>交流院校<input></label></div></section>
+<section><h3>校园活动</h3><div class="css-plus" id="activities"></div></section>
+<section><h3>专利信息</h3><div class="fieldAddIcon" aria-label="添加专利信息" id="patent"><svg aria-hidden="true"></svg></div></section>
+<section><h3>培训经历</h3><button type="button" id="training" aria-expanded="false">展开</button></section>
+<div id="blocked"><section><h3>获奖经历</h3><button type="button" data-trap><span title="删除经历" class="icon-plus">＋</span></button></section>
+<section><h3>其他信息</h3><button data-trap>＋</button></section>
+<section><h3>资格证书</h3><p>操作将自动保存</p><button type="button" data-trap>添加</button></section>
+<section><h3>工作经历</h3><div class="experience-card">已有一段记录</div><button type="button" data-trap>＋</button></section>
+<section><h3>作品</h3><button type="button" data-trap aria-label="上传作品">＋</button></section></div>
+</form>
+<script>
+const by=id=>document.getElementById(id), count=id=>by(id).textContent=Number(by(id).textContent)+1
+const fields=(...labels)=>labels.map(s=>`<label>${s}<input></label>`).join('')
+for(const [id,content] of Object.entries({contestPlus:fields('竞赛名称','参赛角色')+'<label>竞赛描述<textarea></textarea></label>',intro:'<label>个人简介<textarea></textarea></label>',volunteer:fields('服务组织','服务时长'),paper:fields('论文题目'),activities:fields('活动名称'),patent:fields('专利名称')})){
+ const btn=by(id), box=btn.closest('section,form > div')
+ btn.onclick=()=>{count('opened');if(id==='contestPlus')count('contestCount');setTimeout(()=>box.insertAdjacentHTML('beforeend',content),id==='contestPlus'?380:80)}
+}
+for(const el of document.querySelectorAll('[aria-controls]'))el.onclick=()=>{count('opened');by(el.getAttribute('aria-controls')).hidden=false;el.setAttribute('aria-expanded','true')}
+by('training').onclick=()=>{count('opened');by('training').setAttribute('aria-expanded','true');setTimeout(()=>by('training').insertAdjacentHTML('afterend',fields('课程名称')),200)}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();count('bad')}
+document.querySelectorAll('[data-trap]').forEach(n=>n.onclick=()=>count('bad'))
+</script></html>

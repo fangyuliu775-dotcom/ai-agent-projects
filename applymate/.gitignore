@@ -1,0 +1,42 @@
+# 本地密钥和环境配置
+.env
+.env.*
+!.env.example
+
+# Python 虚拟环境和缓存
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 本地简历与前端构建产物
+/data/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
+
+# Native Messaging 构建产物
+/native-host/build/
+/native-host/dist/
+/native-host/*.spec
+
+# 本地开发环境、临时凭据及个人资料
+.DS_Store
+.idea/
+.vscode/
+.ruff_cache/
+.mypy_cache/
+.coverage
+*.log
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.p12
+host_config.json
+.envrc
+/exports/
+/uploads/
+/recordings/

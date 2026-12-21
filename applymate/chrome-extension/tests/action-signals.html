@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>添加按钮与申请操作的区分</title>
+<style>
+  body { font: 16px/1.6 system-ui; max-width: 760px; margin: auto }
+  form > * { display: flex; gap: 1em; align-items: center; padding: 6px }
+  h2 { font-size: 16px; margin: 0 }
+  [data-trap] { color: #942f1a }
+</style>
+<h1>添加按钮与申请操作的区分</h1>
+<p>只在本地模拟操作。首次识别应新增 10 处，重复识别不增加。红色反例不得点击。</p>
+<p>新增 <output id="opened">0</output> · 越界 <output id="bad">0</output></p>
+<form><section><h2>基本信息</h2><label>姓名<input></label></section></form>
+<script>
+  const form = document.querySelector('form')
+  const count = id => {
+    const el = document.getElementById(id)
+    el.value = Number(el.value) + 1
+  }
+  const styleName = 'ud__button ud__button--text ud__button--text-primary ud__button--size-lg apply-form-array-card-add-float-right__3lJL6'
+  for (const [title, name, label] of [
+    ['工作经历', 'career', '公司名称'], ['项目经历', 'project', '项目名称'],
+    ['作品', 'portfolio', '作品链接'], ['竞赛', 'competition', '竞赛名称'],
+    ['证书', 'certificate', '证书名称'], ['语言能力', 'language', '语种'],
+    ['自我评价', 'intro', '个人简介'], ['社交账号', 'social', '个人主页'],
+  ]) {
+    form.insertAdjacentHTML('beforeend', `
+      <div class="applyFormModuleWrapper-empty applyFormModuleWrapper__2JZaE">
+        <div class="applyFormModuleWrapper-left">${title}</div>
+        <div class="applyFormModuleWrapper-right">
+          <div id="formily-item-${name}_list" class="ud-formily-item">
+            <div class="ud-formily-item-control"><div class="ud-formily-item-control-content">
+              <div class="ud-formily-item-control-content-component">
+                <button type="button" class="${styleName}" data-field-label="${label}"><span>添加</span></button>
+              </div>
+            </div></div>
+          </div>
+        </div>
+      </div>`)
+  }
+  form.insertAdjacentHTML('beforeend', `
+    <section><h2>Volunteer Experience</h2><button type="button" class="applyFormRowAdd__newHash" data-field-label="服务组织">Add</button></section>
+    <section><h2>专利信息</h2><div class="apply_form_list"><button type="button" class="apply_form_add_item" data-field-label="专利名称">新增</button></div></section>`)
+  for (const [title, attributes, content = '添加'] of [
+    ['论文发表', 'type="submit"'], ['科研经历', ''],
+    ['培训经历', 'type="button" data-action="apply"'],
+    ['教育经历', 'type="button" aria-label="提交申请"'],
+    ['获奖经历', 'type="button" data-command="save"'],
+    ['其他信息', 'type="button"', '<span class="icon-delete">添加</span>'],
+    ['校园活动', 'type="button"', '<span class="apply-form-row-submit">添加</span>'],
+    ['技能', 'type="button"', '<span class="apply-now">添加</span>'],
+    ['研究方向', 'type="button" formaction="/apply"'],
+    ['实习经历', 'type="button"', '立即申请'],
+  ]) {
+    form.insertAdjacentHTML('beforeend', `<section><h2>${title}</h2>
+      <button class="${styleName}" data-trap ${attributes}>${content}</button></section>`)
+  }
+  form.onsubmit = e => { e.preventDefault(); count('bad') }
+  form.onclick = e => {
+    const button = e.target.closest('button')
+    if (!button) return
+    if (button.hasAttribute('data-trap')) return count('bad')
+    count('opened')
+    setTimeout(() => {
+      const label = document.createElement('label')
+      label.append(button.dataset.fieldLabel, document.createElement('input'))
+      button.before(label)
+    }, 70)
+  }
+</script>
+</html>

@@ -1,0 +1,5 @@
+interface:
+  display_name: "ApplyMate 招聘表单探索"
+  short_description: "识别招聘网站折叠栏目与动态字段，逐栏核对覆盖情况和快照"
+  brand_color: "#5333BA"
+  default_prompt: "使用 $applymate-form 验收招聘页面的栏目发现、动态展开、字段快照和安全边界，逐项报告结果。"

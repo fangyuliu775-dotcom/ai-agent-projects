@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>跨站测试 · 嵌套与折叠</title>
+<style>body{max-width:720px;margin:auto;font:16px/1.6 system-ui}section,fieldset,details,[role=region]{border:1px solid #ddd;padding:12px;margin:10px}h2,h3{margin:0}</style>
+<nav><a href="#ad">推荐岗位</a><a href="#dangling">未关联</a></nav>
+<aside id="ad"><h2>推广</h2><input></aside>
+<form>
+<section><h2>教育背景</h2><label>院校<input></label>
+ <section><h3>研究方向</h3><label>研究课题<input></label></section></section>
+<section><h2>科研经历</h2><section><h3>研究方向</h3><label>实验方法<input></label></section></section>
+<details><summary>竞赛经历</summary><input aria-label="竞赛名称"></details>
+<section><h2>海外交流及跨文化经历</h2></section>
+<fieldset><legend>Academic History</legend><label>School<input></label></fieldset>
+<button type="button" aria-expanded="false" aria-controls="extras">社会调研</button><div hidden id="extras"><input></div>
+<div role="tablist"><button type="button" role="tab" aria-controls="panel" aria-selected="false">作品集</button></div><div role="tabpanel" hidden id="panel"></div>
+<div role="region" aria-label="公益创新"><label>团队<input></label></div>
+<section><h2>语言/证书/技能</h2></section>
+<section><h2>项目经历</h2><a role="button">+ 添加</a></section>
+<div role="alert"><h2>PRIVATE_ALERT</h2></div><section hidden><h2>PRIVATE_HIDDEN</h2></section>
+<section><h2>银行卡</h2><input type="password"></section>
+<section><h2 class="selected-value">PRIVATE_VALUE</h2></section>
+<button type="submit">提交</button>
+</form>
+<footer><h2>关于我们</h2><form><button>订阅</button></form></footer>
+<script>window.changes=0;for(const event of ['click','input','submit','change','toggle'])document.addEventListener(event,e=>{e.preventDefault();window.changes++},true)</script></html>

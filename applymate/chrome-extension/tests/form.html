@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>职位：前端开发工程师 | 公司：青屿科技</title>
+  <style>
+    body{font:16px/1.6 system-ui,sans-serif;max-width:740px;margin:30px auto;padding:0 18px}fieldset{margin:15px 0;border:1px solid #b9b5cb;border-radius:8px;padding:12px}label,.row{display:block;margin:6px 0}input,select,textarea,button{font:inherit}iframe{display:block;width:95%;height:90px;margin:10px 0}[role=listbox]{padding:8px 12px;border:1px solid #b9b5cb;max-width:220px}[role=option]{padding:3px}
+  </style>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"JobPosting","title":"前端开发工程师","hiringOrganization":{"@type":"Organization","name":"青屿科技"}}
+  </script>
+</head>
+<body>
+  <h1>招聘表单识别测试</h1>
+  <h2>职位：前端开发工程师</h2>
+  <p>此页只含虚构测试数据。打开 ApplyMate 侧边栏后点击「识别当前页面」。</p>
+  <form>
+    <fieldset>
+      <legend>基本信息</legend>
+      <div class="row"><label for="applicant">姓名</label><input id="applicant" name="applicant" type="text" placeholder="输入姓名" value="PRIVATE_NAME_71" required></div>
+      <label>邮箱 <input type="email" name="email" value="private-example@example.invalid" required></label>
+      <div class="row"><input type="tel" name="phone" aria-label="联系电话" value="01012345678"></div>
+      <div class="row"><input type="url" name="website" placeholder="个人网站"></div>
+      <div class="row"><label for="graduation-date">毕业时间</label><input id="graduation-date" name="graduation_date" type="date" required></div>
+      <div class="row"><label for="city">工作城市</label><select id="city" name="city" required><option disabled>请选择</option><option value="PRIVATE_SELECT_OPTION_7" selected>北京</option><option value="PRIVATE_SELECT_OPTION_8">上海</option></select></div>
+    </fieldset>
+    <fieldset>
+      <legend>可工作方式</legend>
+      <label><input type="radio" name="working_mode" value="PRIVATE_RADIO_6" checked required>到岗办公</label>
+      <label><input type="radio" name="working_mode" value="PRIVATE_RADIO_7">远程办公</label>
+    </fieldset>
+    <fieldset>
+      <legend>掌握的技术</legend>
+      <label><input type="checkbox" name="tech[]" value="PRIVATE_CHECKBOX_6" checked>JavaScript</label>
+      <label><input type="checkbox" name="tech[]" value="PRIVATE_CHECKBOX_7">Python</label>
+      <label><input type="checkbox" name="consent">同意接收职位更新</label>
+    </fieldset>
+    <div class="row"><span id="intro-label">个人介绍</span><textarea name="intro" aria-labelledby="intro-label">PRIVATE_INTRO_61</textarea></div>
+    <div class="row"><label for="resume">简历附件</label><input id="resume" name="resume" type="file" accept=".pdf,.docx,application/pdf"></div>
+    <div class="row"><span>可开始实习的周数</span><input type="number" name="internship_weeks"></div>
+    <div class="row"><input name="unmarked"></div>
+    <div class="row">
+      <span id="department-label">意向部门</span>
+      <span id="department-selected-value">PRIVATE_ACCESSIBLE_SELECTED_9</span>
+      <button id="department" type="button" role="combobox" aria-labelledby="department-label department-selected-value" aria-expanded="false" aria-controls="departments">PRIVATE_CUSTOM_SELECTED_8</button>
+      <div id="departments" role="listbox" aria-label="部门列表" style="display:none" tabindex="0">
+        <div role="option" data-value="PRIVATE_OPTION_VALUE_2" aria-selected="true" tabindex="-1">研发</div>
+        <div role="option" data-value="PRIVATE_OPTION_VALUE_3" tabindex="-1">设计</div>
+        <div role="option" aria-disabled="true">已停止招聘</div>
+      </div>
+    </div>
+    <input type="hidden" name="internal_hidden" value="PRIVATE_HIDDEN_4">
+    <div style="display:none"><input name="css_hidden" aria-label="隐藏字段"></div>
+    <div aria-hidden="true"><input name="aria_hidden"></div>
+    <fieldset disabled><legend>已禁用</legend><input name="disabled_group"></fieldset>
+    <input name="css_clipped" aria-label="裁剪隐藏字段" style="position:absolute;clip:rect(0,0,0,0);width:1px;height:1px">
+    <input name="disabled" disabled>
+    <input name="readonly" readonly value="PRIVATE_READONLY_6">
+    <input type="password" name="pwd" value="PRIVATE_PASSWORD_1">
+    <input type="text" autocomplete="one-time-code" name="internal_code" value="PRIVATE_OTP_2">
+    <input aria-label="验证码" name="coded" value="PRIVATE_OTP_3">
+    <input autocomplete="cc-number" name="digits" value="PRIVATE_CARD_1">
+    <input name="cardExpiry" value="PRIVATE_CARD_2">
+    <input autocomplete="transaction-amount" name="amount" value="PRIVATE_AMOUNT_2">
+    <fieldset><legend>银行账户</legend><input name="digits_extra" value="PRIVATE_BANK_8"></fieldset>
+    <details>
+      <summary>展开补充字段</summary>
+      <div class="row"><label for="extra">补充说明</label><input id="extra" name="extra" required></div>
+    </details>
+  </form>
+  <p contenteditable="true">PRIVATE_EDITABLE_3</p>
+  <iframe title="同源测试区域" srcdoc='<label>内嵌联系部门 <input name="embedded"></label>'></iframe>
+  <iframe title="无权访问的内嵌测试区域" sandbox srcdoc='<label>隔离表单 <input name="opaque_embedded"></label>'></iframe>
+  <div id="shadow-host"></div>
+  <script>
+    const combo = document.getElementById('department');
+    combo.addEventListener('click', () => {
+      const open = combo.getAttribute('aria-expanded') !== 'true';
+      combo.setAttribute('aria-expanded', String(open));
+      document.getElementById('departments').style.display = open ? '' : 'none';
+    });
+    document.getElementById('shadow-host').attachShadow({ mode: 'open' }).innerHTML = '<label>备用电话 <input type="tel" name="shadow_phone"></label>';
+  </script>
+</body>
+</html>

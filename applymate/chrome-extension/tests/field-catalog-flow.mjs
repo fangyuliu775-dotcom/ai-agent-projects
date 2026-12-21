@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+
+export async function verifyFieldCatalog({navigate,web,ui,press,text,wait,pass}) {
+  await navigate('/form.html')
+  await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState===\"complete\"'),'打开字段组件测试页')
+  const rev=await ui('revision')
+  await press('#scan-only')
+  await wait(()=>ui(`revision>${rev} && !scanning`),'阶段 02 扫描完成')
+  assert.equal(await text('#status'),'识别完成')
+  const result=await ui('surveyResult(lastResult)')
+  const map=result.page_map
+  assert.ok(map?.field_catalog)
+  assert.equal(map.field_catalog.length,result.fields.length)
+  assert.equal(new Set(map.field_catalog.map(f=>f.field_id)).size,result.fields.length)
+  assert.equal(map.field_catalog.some(f=>Object.hasOwn(f,'value') || Object.hasOwn(f,'checked') || Object.hasOwn(f,'selected')),false)
+  const field=name=>map.field_catalog.find(f=>f.field_id===result.fields.find(x=>x.name===name)?.field_key)
+  const applicant=field('applicant')
+  assert.equal(applicant.field_label,'姓名');assert.equal(applicant.label_source,'label');assert.equal(applicant.required,true);assert.equal(applicant.section_id!==null,true)
+  assert.equal(applicant.semantic_key,'name')
+  const email=field('email');assert.equal(email.label_source,'parent_label');assert.equal(email.field_type,'email')
+  const phone=field('phone');assert.equal(phone.label_source,'aria_label');assert.equal(phone.native_type,'tel')
+  const city=field('city');assert.equal(city.field_type,'select');assert.deepEqual(city.options,['北京','上海']);assert.equal(city.option_count,2)
+  assert.equal(city.semantic_key,'location')
+  const mode=map.field_catalog.find(f=>f.field_label==='可工作方式');assert.equal(mode.compound.kind,'radio');assert.equal(mode.option_count,2);assert.equal(mode.required,true)
+  const tech=map.field_catalog.find(f=>f.field_label==='掌握的技术');assert.equal(tech.compound.kind,'checkbox');assert.deepEqual(tech.options,['JavaScript','Python'])
+  const resume=field('resume');assert.equal(resume.compound.kind,'attachment');assert.deepEqual(resume.accept,['.pdf','.docx','application/pdf'])
+  const dates=map.field_catalog.filter(f=>['开始时间','结束时间'].includes(f.field_label));assert.equal(dates.length,0)
+  assert.equal(map.field_catalog.find(f=>f.field_label==='毕业时间').compound,null)
+  assert.equal(map.field_catalog.find(f=>f.field_label==='内嵌联系部门')?.section_id ?? null,null)
+  assert.equal(result.summary.total,16)
+  assert.deepEqual(map.unassigned_field_keys.map(k=>map.field_catalog.find(f=>f.field_id===k).field_label),['个人介绍','可开始实习的周数',null,'意向部门','内嵌联系部门','备用电话'])
+  assert.equal(await web('document.querySelector("input[name=resume]").files.length'),0)
+  assert.doesNotMatch(JSON.stringify(map),/PRIVATE_|example\.invalid|01012345678/)
+  assert.match(await text('#fields'),/识别依据/)
+  pass('阶段 02：16 个字段均有稳定目录 ID；标签来源、控件类型、必填、选项、附件限制和敏感值隔离通过')
+
+  await navigate('/tencent-campus.html')
+  await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState===\"complete\"'),'打开复合字段测试页')
+  const qqRev=await ui('revision');await press('#scan-only');await wait(()=>ui(`revision>${qqRev} && !scanning`),'复合字段扫描')
+  const qq=await ui('surveyResult(lastResult)');const qmap=qq.page_map
+  assert.equal(qmap.field_catalog.length,qq.fields.length)
+  const starts=qmap.field_catalog.filter(f=>f.compound?.kind==='date_range')
+  assert.equal(starts.length,10)
+  assert.deepEqual(qmap.field_catalog.filter(f=>f.compound?.kind==='phone').map(f=>f.compound.role),['country_code','number'])
+  assert.deepEqual(qmap.field_catalog.filter(f=>f.compound?.kind==='identity_document').map(f=>f.compound.role),['type','number'])
+  assert.ok(qmap.field_catalog.some(f=>f.field_type==='combobox' && f.option_count===0))
+  for (const s of qmap.sections) for (const item of s.instances) {
+    assert.deepEqual(qmap.field_catalog.filter(f=>f.instance_id===item.instance_id).map(f=>f.field_id),item.field_keys)
+  }
+  assert.equal(new Set(starts.map(f=>f.compound.id)).size,5)
+  pass('腾讯：两段教育、一段实习、两段项目，共 5 组日期、10 个日期控件，电话与证件各有两个位置')
+  await navigate('/field-catalog.html')
+  await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState==="complete"'),'打开字段金标准页')
+  async function read() {
+    const id=await ui('revision');await press('#scan-only');await wait(()=>ui(`revision>${id} && !scanning`),'只读字段核对')
+    const r=await ui('surveyResult(lastResult)');assert.ok(r?.page_map)
+    assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|验证码|登录密码/)
+    return r
+  }
+  const gold=await read(), fields=gold.page_map.field_catalog
+  const expected=['姓名','电话区号','手机号码','证件类型','证件号码','意向城市','到岗方式','可用语言','学校名称','专业类别','平均绩点','满分绩点','开始时间','结束时间','研究方法与工具','项目名称','开始时间','结束时间','项目名称','开始时间','结束时间','项目介绍','技能标签',null,null]
+  assert.deepEqual(fields.map(f=>f.field_label),expected)
+  assert.deepEqual(fields.map((f,i)=>f.required?i:null).filter(i=>i!==null),[0,1,2,5,6,8,10,11,12,13,14])
+  assert.deepEqual(gold.page_map.sections.map(s=>s.instances.flatMap(i=>i.field_keys).length),[8,7,7,3])
+  assert.deepEqual(fields.filter(f=>f.option_count).map(f=>f.options),[['+86','+1'],['身份证','护照'],['上海','杭州'],['现场','远程'],['中文','英语'],['数据分析','用户研究']])
+  assert.deepEqual(fields.slice(10,12).map(f=>f.compound.role),['score','scale'])
+  assert.deepEqual(fields.slice(15,21).map(f=>f.section_instance_index),[1,1,1,2,2,2])
+  assert.equal(new Set(fields.filter(f=>f.compound?.kind==='date_range').map(f=>f.compound.id)).size,3)
+  assert.equal(fields[9].component,'cascader');assert.equal(fields[21].component,'rich_text');assert.equal(fields[22].component,'multi_select')
+  assert.equal(fields.find(f=>f.field_label==='项目名称').semantic_key,'project_name')
+  assert.equal(fields.find(f=>f.field_label==='项目介绍').semantic_key,'project_description')
+  assert.ok(fields.slice(-2).every(f=>!f.compound && f.confidence===0))
+  assert.match(await text('#fields'),/满分绩点/);assert.match(await text('#fields'),/级联选择/)
+  assert.deepEqual(await read(),gold);assert.equal(await web('document.querySelector("output").value'),'0')
+  pass('跨站字段金标准：25 个位置、11 必填、4 栏，两个无名位置不猜测，重复扫描零操作')
+}

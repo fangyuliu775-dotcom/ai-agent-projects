@@ -1,0 +1,268 @@
+from collections import Counter
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import JSON, ForeignKey, String, select
+from sqlalchemy.orm import Mapped, mapped_column
+
+from matching.fields import OPTION_OTHER, acceptable, supplement_key
+from matching.schemas import Evidence, FieldResult, JDReport, Progress, Report, SessionInfo, Submit, Supplement
+from matching.screening import normalized
+from resume.errors import ResumeError
+from resume.profile_store import Base, ResumeStore
+
+
+def now():
+    return datetime.now(UTC).isoformat()
+
+
+class MatchSession(Base):
+    __tablename__ = 'match_sessions'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    company: Mapped[str | None] = mapped_column(String(300))
+    job_title: Mapped[str | None] = mapped_column(String(300))
+    page_url: Mapped[str] = mapped_column(String(2048))
+    scan_at: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[str] = mapped_column(String(40), index=True)
+    updated_at: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(16), index=True)
+    resume_version_id: Mapped[int] = mapped_column(ForeignKey('resume_versions.id'))
+    engine: Mapped[str] = mapped_column(String(8))
+    page: Mapped[dict | None] = mapped_column(JSON, nullable=False)
+    screening: Mapped[dict] = mapped_column(JSON)
+    coverage: Mapped[list] = mapped_column(JSON)
+
+
+class MatchField(Base):
+    __tablename__ = 'match_fields'
+    session_id: Mapped[str] = mapped_column(ForeignKey('match_sessions.id', ondelete='CASCADE'), primary_key=True)
+    field_key: Mapped[str] = mapped_column(String(12), primary_key=True)
+    ordinal: Mapped[int]
+    match_status: Mapped[str] = mapped_column(String(16))
+    resolution: Mapped[str] = mapped_column(String(12))
+    result: Mapped[dict] = mapped_column(JSON)
+    answer: Mapped[dict | None] = mapped_column(JSON)
+    answered_at: Mapped[str | None] = mapped_column(String(40))
+
+
+class MatchJD(Base):
+    __tablename__ = 'match_job_descriptions'
+    session_id: Mapped[str] = mapped_column(ForeignKey('match_sessions.id', ondelete='CASCADE'), primary_key=True)
+    text: Mapped[str]
+    items: Mapped[list] = mapped_column(JSON)
+
+
+class SupplementRow(Base):
+    __tablename__ = 'application_supplements'
+    key: Mapped[str] = mapped_column(String(70), primary_key=True)
+    label: Mapped[str] = mapped_column(String(100))
+    value: Mapped[dict] = mapped_column(JSON)
+    source: Mapped[str] = mapped_column(String(24))
+    created_at: Mapped[str] = mapped_column(String(40))
+    updated_at: Mapped[str] = mapped_column(String(40))
+    reusable: Mapped[bool]
+
+
+QUESTION_STATUSES = {'missing', 'confirm', 'application'}
+ALL = ('matched', 'confirm', 'missing', 'application', 'manual')
+
+
+def session_info(row):
+    return SessionInfo(session_id=row.id, company=row.company, job_title=row.job_title, page_url=row.page_url,
+                       scan_at=row.scan_at, created_at=row.created_at, updated_at=row.updated_at,
+                       status=row.status, resume_version_id=row.resume_version_id)
+
+
+def supplement(row):
+    return Supplement(key=row.key, label=row.label, source=row.source, reusable=row.reusable,
+                      created_at=row.created_at, updated_at=row.updated_at, **row.value)
+
+
+def result(row):
+    return FieldResult.model_validate({**row.result, 'resolution': row.resolution, **(row.answer or {})})
+
+
+def jd_questions(jd):
+    if not jd:
+        return []
+    return [(index, item) for index, item in enumerate(jd.items) if item.status != 'matched']
+
+
+class MatchStore:
+    def __init__(self, resume_store: ResumeStore):
+        self.resume_store = resume_store
+
+    def supplements(self):
+        with self.resume_store.open_session() as db:
+            return [supplement(row) for row in db.scalars(select(SupplementRow).order_by(SupplementRow.updated_at.desc()))]
+
+    def set_reuse(self, key, reusable):
+        with self.resume_store.open_session() as db, db.begin():
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+            row = db.get(SupplementRow, key)
+            if not row:
+                raise ResumeError(404, 'SUPPLEMENT_NOT_FOUND', '找不到这条求职补充资料。')
+            row.reusable, row.updated_at = reusable, now()
+            return supplement(row)
+
+    def create(self, state, scan_at):
+        stamp = now()
+        page = state['scan'].page if state['scan'] else None
+        results = state['results']
+        jd = state.get('jd')
+        pending = any(f.ask for f in results) or (not page and bool(jd_questions(jd)))
+        with self.resume_store.open_session() as db, db.begin():
+            row = MatchSession(id=uuid4().hex, company=page.company if page else None,
+                               job_title=page.job_title if page else None, page_url=page.url if page else '',
+                               page=page.model_dump(mode='json') if page else None, scan_at=scan_at.isoformat(), created_at=stamp, updated_at=stamp,
+                               status='in_progress' if pending else 'completed',
+                               resume_version_id=state['resume'].version_id, engine=state['engine'],
+                               screening=state['screening'].model_dump(mode='json'),
+                               coverage=[item.model_dump(mode='json') for item in state['coverage']])
+            db.add(row)
+            db.flush()
+            if jd:
+                db.add(MatchJD(session_id=row.id, text=jd.text, items=[item.model_dump() for item in jd.items]))
+            fields = [MatchField(session_id=row.id, field_key=field.field_key, ordinal=index, match_status=field.status,
+                                 resolution='pending', result=field.model_dump(mode='json'), answer=None, answered_at=None)
+                      for index, field in enumerate(results)]
+            db.add_all(fields)
+            return self._report(row, fields, jd)
+
+    def list(self, limit, offset):
+        with self.resume_store.open_session() as db:
+            return [session_info(row) for row in db.scalars(select(MatchSession).order_by(MatchSession.created_at.desc(), MatchSession.id.desc()).limit(limit).offset(offset))]
+
+    @staticmethod
+    def _get(db, session_id):
+        row = db.get(MatchSession, session_id)
+        if row is None:
+            raise ResumeError(404, 'MATCH_NOT_FOUND', '找不到这次匹配会话。')
+        fields = list(db.scalars(select(MatchField).where(MatchField.session_id == session_id).order_by(MatchField.ordinal)))
+        return row, fields
+
+    @staticmethod
+    def _progress(session, fields, jd):
+        prompts = [f for f in fields if f.result.get('ask')]
+        decisions = Counter(f.resolution for f in prompts)
+        questions = [] if session.page else jd_questions(jd)
+        decisions.update(item.resolution for _, item in questions)
+        current_jd = next((i for i, item in questions if item.resolution == 'pending'), None)
+        pending = sorted((f for f in prompts if f.resolution == 'pending'),
+                         key=lambda f: f.ordinal)
+        current = result(pending[0]) if pending and session.status != 'cancelled' and current_jd is None else None
+        return Progress(total=sum(decisions.values()), answered=decisions['answered'], skipped=decisions['skipped'],
+                        pending=decisions['pending'], current=current, current_jd=current_jd if session.status != 'cancelled' else None)
+
+    @classmethod
+    def _report(cls, session, rows, jd):
+        fields = [result(row) for row in rows]
+        coverage = [{**item, 'covered_by': list(item['covered_by'])} for item in session.coverage]
+        by_path = {item['path']: item for item in coverage}
+        for field in fields:
+            if field.resolution == 'answered' and not field.other:
+                matching_paths = {source.path for source in field.evidence if source.source == 'resume' and (
+                    field.answer == source.value or (isinstance(source.value, list) and field.answer == '\n'.join(source.value))
+                )}
+                if len(matching_paths) == 1:
+                    by_path[next(iter(matching_paths))]['covered_by'].append(field.field_key)
+        counts = Counter('matched' if item.resolution == 'answered' and item.status in {'missing', 'confirm'} else item.status for item in fields)
+        return Report(**session_info(session).model_dump(), page=session.page,
+                      legacy=any('ask' not in row.result for row in rows), counts={key: counts[key] for key in ALL},
+                      fields=fields, coverage=coverage, screening=session.screening, engine=session.engine, progress=cls._progress(session, rows, jd), jd=jd)
+
+    @staticmethod
+    def _jd(db, session_id):
+        row = db.get(MatchJD, session_id)
+        return JDReport(text=row.text, items=row.items) if row else None
+
+    def report(self, session_id):
+        with self.resume_store.open_session() as db:
+            return self._report(*self._get(db, session_id), self._jd(db, session_id))
+
+    def progress(self, session_id):
+        with self.resume_store.open_session() as db:
+            return self._progress(*self._get(db, session_id), self._jd(db, session_id))
+
+    def reply_jd(self, session_id, index, value):
+        with self.resume_store.open_session() as db, db.begin():
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+            session, rows = self._get(db, session_id)
+            if session.status == 'cancelled':
+                raise ResumeError(409, 'MATCH_CANCELLED', '这次匹配已取消。')
+            jd = self._jd(db, session_id)
+            if not jd or not 0 <= index < len(jd.items) or jd.items[index].status == 'matched':
+                raise ResumeError(404, 'MATCH_QUESTION_NOT_FOUND', '没有对应的岗位问题。')
+            item = jd.items[index]
+            item.answer = value
+            item.resolution = 'answered' if value else 'skipped'
+            db.get(MatchJD, session_id).items = [i.model_dump() for i in jd.items]
+            session.updated_at = now()
+            session.status = 'in_progress' if self._progress(session, rows, jd).pending else 'completed'
+            return self._report(session, rows, jd)
+
+    @staticmethod
+    def _save_supplement(db, field, value, other, stamp):
+        key = supplement_key(field.standard_key, field.label, field.options, field.supplement_scope)
+        row = db.get(SupplementRow, key)
+        if row is None:
+            label = f'{field.record.title} · {field.standard_label}' if field.record else field.standard_label
+            row = SupplementRow(key=key, label=label[:100], created_at=stamp, source='user_confirmed')
+            db.add(row)
+        row.value = {'value': value, 'other': other}
+        row.updated_at, row.reusable = stamp, True
+
+    def change(self, session_id, field_key=None, answer: Submit | None = None, *, cancel=False):
+        with self.resume_store.open_session() as db, db.begin():
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
+            session, rows = self._get(db, session_id)
+            if session.status == 'cancelled':
+                raise ResumeError(409, 'MATCH_CANCELLED', '这次匹配已取消，无法继续编辑。')
+            stamp = now()
+            if cancel:
+                if session.status != 'in_progress':
+                    raise ResumeError(409, 'MATCH_NOT_ACTIVE', '这次匹配已完成。')
+                session.status, session.updated_at = 'cancelled', stamp
+                return self._report(session, rows, self._jd(db, session_id))
+            row = next((field for field in rows if field.field_key == field_key and field.match_status in QUESTION_STATUSES), None)
+            if row is None:
+                raise ResumeError(404, 'MATCH_QUESTION_NOT_FOUND', '这个字段不属于可回答的问题。')
+            field = result(row)
+            if answer is None:
+                row.resolution, row.answer, row.answered_at = 'skipped', None, None
+            else:
+                try:
+                    value = acceptable(answer.value, field.kind, field.options)
+                    values = value if isinstance(value, list) else [value]
+                    if answer.other and (not field.options or not any(OPTION_OTHER.fullmatch(normalized(item)) for item in values)):
+                        raise ValueError('选择「其他」后才能填写补充说明。')
+                    if answer.save_for_future and not field.reusable:
+                        raise ValueError('这个答案只用于当前岗位。')
+                    if sum(len(item) for item in values) > 10_000:
+                        raise ValueError('答案内容过长。')
+                except ValueError as exc:
+                    raise ResumeError(422, 'MATCH_ANSWER_INVALID', str(exc)) from None
+                evidence = [Evidence(source='answer', path=f'匹配会话 · {field.field_key}', value=value, other=answer.other).model_dump(mode='json'),
+                            *row.result['evidence']]
+                row.answer = {'answer': value, 'other': answer.other, 'evidence': evidence, 'saved_for_future': answer.save_for_future}
+                row.resolution, row.answered_at = 'answered', stamp
+                if answer.save_for_future:
+                    self._save_supplement(db, field, value, answer.other, stamp)
+            # A missing title must be answered before we can ask about this row.
+            # Keep the link to the title answer so edits also update later questions.
+            for child in rows:
+                if child.result.get('title_field') != field_key:
+                    continue
+                title = row.answer['answer'] if row.answer else None
+                if isinstance(title, list):
+                    title = '、'.join(title)
+                if not title and child.resolution == 'answered':
+                    raise ResumeError(409, 'MATCH_TITLE_REQUIRED', '这条经历已有回答，请直接修改名称。')
+                child.match_status = 'missing' if title else 'manual'
+                child.result = {**child.result, 'ask': bool(title), 'status': child.match_status,
+                                'record': {**child.result['record'], 'title': title or ''},
+                                'reason': '名称来自本次回答，简历缺少这项信息。' if title else '先补充这条经历的名称。'}
+            session.updated_at = stamp
+            jd = self._jd(db, session_id)
+            session.status = 'in_progress' if self._progress(session, rows, jd).pending else 'completed'
+            return self._report(session, rows, jd)
