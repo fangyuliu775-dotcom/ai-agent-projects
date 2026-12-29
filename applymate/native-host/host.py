@@ -13,8 +13,17 @@ if not getattr(sys, "frozen", False):
 
 from pydantic import ValidationError
 
-from bridge_protocol import SectionCounts, SectionRequest
-from bridge_protocol import EXTENSION_ID, MAX_MESSAGE, TOKEN, FillRequest, FillPlan, Heartbeat, Hello, ScanMessage, decode_json
+from bridge_protocol import (
+    AttachmentChunkReply, AttachmentChunkRequest, EntranceReply, EntranceRequest,
+    ProbeHintsReply, ProbeHintsRequest,
+    SectionCounts, SectionRequest,
+    V2CalendarPlanReply, V2CalendarPlanRequest,
+    V2FillPlanReply, V2FillPlanRequest,
+    V2ResolveOptionsReply, V2ResolveOptionsRequest, V2UnderstandReply, V2UnderstandRequest,
+    V2WidgetAgentReply, V2WidgetAgentRequest,
+)
+import base64
+from bridge_protocol import ScanChunk, MAX_SCAN_BYTES, EXTENSION_ID, MAX_MESSAGE, TOKEN, FillRequest, FillPlan, Heartbeat, Hello, ScanMessage, decode_json
 
 PREFIX = "/api/integration/chrome"
 MESSAGES = {
@@ -103,17 +112,32 @@ class LocalBackend:
         self.session_id = uuid4().hex
 
     def post(self, path, data, expected):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=2)
+        timeout = (
+            82 if path in {'/v2/understand', '/v2/fill-plan'}
+            else 55 if path in {'/v2/resolve-options', '/v2/calendar-plan', '/v2/widget-agent'}
+            else 32 if path == '/entrances'
+            else 12 if path in {"/scan/bulk", '/attachments/chunk', '/probe-hints'}
+            else 2
+        )
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)
         try:
             try:
                 connection.request("POST", PREFIX + path, data, {"Content-Type": "application/json", "Authorization": f"Bearer {self.token}", "X-ApplyMate-Session": self.session_id})
                 response = connection.getresponse()
                 status = response.status
-                if path in ('/fill/pull', '/sections') and status == expected:
+                models = {
+                    '/fill/pull': FillPlan, '/sections': SectionCounts, '/entrances': EntranceReply,
+                    '/probe-hints': ProbeHintsReply,
+                    '/v2/understand': V2UnderstandReply, '/v2/fill-plan': V2FillPlanReply,
+                    '/v2/resolve-options': V2ResolveOptionsReply, '/v2/calendar-plan': V2CalendarPlanReply,
+                    '/v2/widget-agent': V2WidgetAgentReply,
+                    '/attachments/chunk': AttachmentChunkReply,
+                }
+                if path in models and status == expected:
                     body = response.read(MAX_MESSAGE + 1)
                     if len(body) > MAX_MESSAGE:
                         raise BridgeError('MESSAGE_TOO_LARGE')
-                    return (FillPlan if path == '/fill/pull' else SectionCounts).model_validate(decode_json(body))
+                    return models[path].model_validate(decode_json(body))
             except (http.client.HTTPException, OSError):
                 raise BridgeError("BACKEND_UNAVAILABLE") from None
         finally:
@@ -145,7 +169,38 @@ def status(backend, kind):
     return message["backend_available"]
 
 
+class ScanAssembler:
+    """A single bounded transfer per native connection. Never publish a partial scan."""
+    def __init__(self):
+        self.identity = None
+        self.index = 0
+        self.raw = bytearray()
+
+    def accept(self, data):
+        part = ScanChunk.model_validate(data)
+        identity = (part.request_id, part.count)
+        if part.index == 0:
+            self.identity, self.index, self.raw = identity, 0, bytearray()
+        if identity != self.identity or part.index != self.index or part.index >= part.count:
+            raise ValueError("unexpected scan chunk")
+        chunk = base64.b64decode(part.data, validate=True)
+        if len(self.raw) + len(chunk) > MAX_SCAN_BYTES:
+            raise ValueError("scan too large")
+        self.raw.extend(chunk)
+        self.index += 1
+        if self.index != part.count:
+            return None
+        raw = bytes(self.raw)
+        self.raw.clear()
+        self.identity = None
+        scan = ScanMessage.model_validate(decode_json(raw))
+        if scan.request_id != part.request_id:
+            raise ValueError("scan identity changed")
+        return raw, scan
+
+
 def handle():
+    assembler = ScanAssembler()
     try:
         backend = LocalBackend(*config())
     except BridgeError as error:
@@ -172,6 +227,78 @@ def handle():
                 elif kind == "heartbeat" and hello:
                     Heartbeat.model_validate(data)
                     online = status(backend, kind) or online
+                elif kind == 'entrance_request' and hello:
+                    request = EntranceRequest.model_validate(data)
+                    try:
+                        review = backend.post('/entrances', raw, 200)
+                        if review.request_id != request.request_id or review.snapshot_id != request.snapshot_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(review.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'v2_understand_request' and hello:
+                    request = V2UnderstandRequest.model_validate(data)
+                    try:
+                        understood = backend.post('/v2/understand', raw, 200)
+                        if understood.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(understood.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'v2_fill_plan_request' and hello:
+                    request = V2FillPlanRequest.model_validate(data)
+                    try:
+                        planned = backend.post('/v2/fill-plan', raw, 200)
+                        if planned.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(planned.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'v2_resolve_options_request' and hello:
+                    request = V2ResolveOptionsRequest.model_validate(data)
+                    try:
+                        resolved = backend.post('/v2/resolve-options', raw, 200)
+                        if resolved.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(resolved.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'v2_calendar_plan_request' and hello:
+                    request = V2CalendarPlanRequest.model_validate(data)
+                    try:
+                        cal_plan = backend.post('/v2/calendar-plan', raw, 200)
+                        if cal_plan.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(cal_plan.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'v2_widget_agent_request' and hello:
+                    request = V2WidgetAgentRequest.model_validate(data)
+                    try:
+                        wa_reply = backend.post('/v2/widget-agent', raw, 200)
+                        if wa_reply.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(wa_reply.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'probe_hints_request' and hello:
+                    request = ProbeHintsRequest.model_validate(data)
+                    try:
+                        hints_reply = backend.post('/probe-hints', raw, 200)
+                        if hints_reply.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(hints_reply.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
+                elif kind == 'attachment_chunk_request' and hello:
+                    request = AttachmentChunkRequest.model_validate(data)
+                    try:
+                        chunk = backend.post('/attachments/chunk', raw, 200)
+                        if chunk.request_id != request.request_id:
+                            raise BridgeError('PROTOCOL_INVALID')
+                        reply(chunk.model_dump())
+                    except BridgeError as error:
+                        error_reply(error.code, request.request_id)
                 elif kind == 'section_request' and hello:
                     request = SectionRequest.model_validate(data)
                     try:
@@ -190,6 +317,20 @@ def handle():
                         reply(plan.model_dump())
                     except BridgeError as error:
                         error_reply(error.code, request.request_id)
+                elif kind == "scan_chunk" and hello:
+                    try:
+                        complete = assembler.accept(data)
+                        if complete is None:
+                            reply({"type": "scan_chunk_ack", "index": data["index"], "request_id": data["request_id"]})
+                            continue
+                        packet, scan = complete
+                        backend.post("/scan/bulk", packet, 200)
+                        reply({"type": "scan_ack", "request_id": scan.request_id, "success": True, "message": "完整识别结果已分批发送到桌面应用"})
+                    except BridgeError as error:
+                        error_reply(error.code, data["request_id"])
+                    except (ValueError, RecursionError):
+                        assembler = ScanAssembler()
+                        error_reply("PAYLOAD_INVALID")
                 elif kind == "scan_result" and hello:
                     try:
                         scan = ScanMessage.model_validate(data)

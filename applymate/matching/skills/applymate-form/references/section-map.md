@@ -1,8 +1,6 @@
 # 00 / 01 · 只读栏目地图验收
 
-Chrome 扩展管理页重新加载 ApplyMate **0.12.0**，关闭旧侧栏，打开网页，点扩展图标。每次只点「只读扫描栏目和字段」。查看栏目详情请点侧栏中的标题。无需连接桌面端、简历或模型。请勿在真实账号上用动态识别替代本轮测试。
-
-本机启动模拟页：`python3 ~/.codex/skills/applymate-form/scripts/serve.py --port 8766`。已运行时直接使用以下链接。自动回归：`python3 ~/.codex/skills/applymate-form/scripts/check.py --map-only`，使用临时浏览器和虚构内容，不写剪贴板。
+以下零操作用例针对内部静态解析器。运行 `python3 ~/.codex/skills/applymate-form/scripts/check.py --map-only`。0.17.0 侧栏的智能识别每次都会主动探索，请按[动态验收单](acceptance.md)核对按钮行为。
 
 | 编号 | 页面 / 操作 | 预期 |
 |---|---|---|

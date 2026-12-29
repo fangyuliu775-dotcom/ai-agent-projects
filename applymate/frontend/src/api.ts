@@ -74,6 +74,79 @@ export const resumeApi = {
   },
 }
 
+export type AttachmentKind = 'resume' | 'portfolio' | 'photo' | 'transcript' | 'other'
+export type AttachmentInfo = {
+  id: string
+  kind: AttachmentKind
+  label: string
+  filename: string
+  mime_type: string
+  size: number
+  created_at: string
+  updated_at: string
+}
+
+export const attachmentKindLabels: Record<AttachmentKind, string> = {
+  resume: '附件简历',
+  portfolio: '作品集',
+  photo: '个人照片',
+  transcript: '成绩单',
+  other: '其他材料',
+}
+
+export const attachmentAccept = '.pdf,.doc,.docx,.png,.jpg,.jpeg,.webp,.ppt,.pptx,.zip'
+
+export function inferAttachmentKind(label: string): AttachmentKind {
+  const t = (label || '').toLowerCase()
+  if (/照片|头像|证件照|一寸|photo|avatar|portrait/.test(t)) return 'photo'
+  if (/作品|portfolio|demo|设计稿|ppt/.test(t)) return 'portfolio'
+  if (/成绩单|transcript|学籍|证明|证书/.test(t)) return 'transcript'
+  if (/简历|resume|cv/.test(t)) return 'resume'
+  return 'other'
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const s = String(reader.result || '')
+      const idx = s.indexOf(',')
+      resolve(idx >= 0 ? s.slice(idx + 1) : s)
+    }
+    reader.onerror = () => reject(new Error('无法读取本地文件。'))
+    reader.readAsDataURL(file)
+  })
+}
+
+export const attachmentApi = {
+  list: (signal?: AbortSignal) => request<AttachmentInfo[]>('/api/resume/attachments', { signal }),
+  upload: async (file: File, kind: AttachmentKind, label: string) => {
+    if (file.size > 15 * 1024 * 1024) throw new Error('单个附件不能超过 15 MB。')
+    if (!file.size) throw new Error('所选文件为空。')
+    const data_b64 = await fileToBase64(file)
+    return request<AttachmentInfo>('/api/resume/attachments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind,
+        label: label.trim() || attachmentKindLabels[kind],
+        filename: file.name,
+        data_b64,
+      }),
+    })
+  },
+  remove: async (id: string) => {
+    const response = await fetch(`/api/resume/attachments/${id}`, { method: 'DELETE', cache: 'no-store' })
+    if (!response.ok) throw new Error(`删除失败（${response.status}）`)
+  },
+}
+
 export async function checkBackend(signal: AbortSignal) {
   const result = await request<{ status: string }>('/api/health', { signal })
   return result.status === 'ok'

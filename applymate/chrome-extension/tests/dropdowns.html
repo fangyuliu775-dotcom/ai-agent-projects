@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>匿名测试 · 动态选择与空栏目</title>
+<style>body{font:16px/1.6 system-ui}section,article{padding:8px} [role=combobox],button{padding:6px;min-width:95px;border:1px solid #aaa;cursor:pointer}[role=listbox]{border:1px solid #ddd;padding:5px}</style>
+<form>
+<section><h2>在校活动</h2><button type="button" id="icon"><svg width="18" height="18"><path d="M9 2V16 M2 9H16" stroke="black"/></svg></button></section>
+<article><h2>学术交流</h2><button type="button" id="again">＋ 新增一条学术交流</button></article>
+<section><h2>公开项目</h2><button type="button" id="defer" aria-controls="delayed">添加公开项目</button></section>
+<section><h2>学习记录</h2><button type="button" id="mixed"><span>新</span><span>增</span></button></section>
+<section><h2>候选冲突</h2><button type="button" data-bad>添加</button><button type="button" data-bad>添加</button></section>
+<section><h2>禁止操作</h2><button type="button" data-bad><i class="icon-delete icon-plus">＋</i></button></section>
+<section><h2>岗位偏好</h2>
+<label>原生选择<select id="native"><option>甲</option><option selected>乙</option></select></label>
+<button type="button" id="one" role="combobox" aria-label="方向" aria-expanded="false" aria-controls="branch">PRIVATE_CURRENT</button>
+<input role="combobox" readonly aria-expanded="false" aria-label="城市" id="two" value="PRIVATE_CURRENT">
+<button type="button" id="skip" aria-label="语言检索" role="combobox" aria-autocomplete="list" data-bad>输入搜索</button>
+<button type="button" id="multi" role="combobox" aria-label="技能多选" aria-multiselectable="true" data-bad>请选择</button>
+<button type="button" id="stale" role="combobox" aria-label="成长方向" aria-expanded="false">请选择</button>
+<button type="button" id="risk" role="combobox" aria-label="授权确认" data-bad>请选择</button>
+<button id="unsafe" role="combobox" aria-label="部门" data-bad>请选择</button>
+</section>
+</form>
+<div role="listbox" id="old"><div role="option">不相关</div></div>
+<script>
+window.eventsSeen=[];window.forbidden=0
+const get=id=>document.getElementById(id)
+for(const type of ['input','change','submit'])document.addEventListener(type,e=>{e.preventDefault();forbidden++},true)
+document.addEventListener('click',e=>{if(e.target.closest('[data-bad],select,[role=option]'))forbidden++},true)
+const form=document.querySelector('form')
+get('icon').onclick=()=>{
+ eventsSeen.push('icon')
+ get('icon').insertAdjacentHTML('beforebegin','<button type="button" role="combobox" id="fresh" aria-label="活动类型" aria-expanded="false" aria-controls="activities">请选择</button>')
+ form.insertAdjacentHTML('beforeend','<section><h2>补充实践</h2><button type="button" id="late">添加</button></section>')
+ get('late').onclick=()=>{eventsSeen.push('late');get('late').insertAdjacentHTML('beforebegin','<label>活动地点<input></label>')}
+}
+get('again').onclick=()=>{eventsSeen.push('again');get('again').insertAdjacentHTML('beforebegin','<label>交流主题<input></label>')}
+get('defer').onclick=()=>{
+ eventsSeen.push('defer')
+ setTimeout(()=>document.body.insertAdjacentHTML('beforeend','<div id="delayed"><label>项目成果<input></label></div>'),260)
+}
+get('mixed').onclick=()=>{eventsSeen.push('mixed');get('mixed').insertAdjacentHTML('beforebegin','<label>学习内容<input></label>')}
+let active=null
+function close(){if(!active)return;active.setAttribute('aria-expanded','false');active=null;document.querySelectorAll('.probe').forEach(n=>n.remove())}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
+function show(id,items){
+ const box=document.createElement('div')
+ box.className='probe';box.id=id;box.setAttribute('role','listbox');document.body.append(box)
+ box.innerHTML=items.map(s=>'<div role="option">'+s+'</div>').join('')+'<div role="option" aria-disabled="true">不可用</div><div role="option" hidden>隐藏选项</div>'
+ return box
+}
+form.addEventListener('click',e=>{
+ const el=e.target.closest('[role=combobox]')
+ if(!el || el.matches('[data-bad]'))return
+ if(active){forbidden++;return}
+ active=el;eventsSeen.push(el.id);el.setAttribute('aria-expanded','true')
+ if(el.id==='fresh')show('activities',['科研','志愿'])
+ if(el.id==='one'){
+   show('noise',['无关推荐'])
+   setTimeout(()=>{const box=show('branch',['开发']);setTimeout(()=>box.insertAdjacentHTML('beforeend','<div role="option">测试</div>'),110)},90)
+ }
+ if(el.id==='two')show('city',['上海','北京'])
+ if(el.id==='stale'){show('wrong1',['混淆一']);show('wrong2',['混淆二'])}
+})
+</script></html>

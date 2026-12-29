@@ -1,29 +1,91 @@
 {
+  "personal_info": {
+    "name": ["姓名", "中文名", "中文姓名", "真实姓名", "本人姓名", "应聘者姓名", "全名", "full name", "name"],
+    "phone": ["手机", "手机号", "手机号码", "联系电话", "移动电话", "电话", "电话号码", "mobile", "phone"],
+    "email": ["邮箱", "电子邮箱", "常用邮箱", "个人邮箱", "联系邮箱", "邮箱地址", "email"],
+    "wechat": ["微信", "微信号", "微信账号", "wechat", "wechat id"],
+    "location": ["现居地", "现居城市", "居住地", "居住城市", "目前所在地", "当前城市", "所在地", "current city", "location"],
+    "location_preference": ["意向城市", "期望城市", "工作城市", "期望工作地点", "意向工作地", "意向地点", "工作地点偏好", "preferred city", "preferred location"],
+    "preferred_role": ["意向岗位", "期望职位", "期望岗位", "申请岗位", "意向方向", "熟悉方向", "target role", "desired position"],
+    "availability": ["可入职时间", "最快到岗时间", "到岗时间", "入职时间", "可开始日期", "预计入职时间", "availability"],
+    "job_type": ["期望工作性质", "工作性质", "求职类型", "岗位性质", "全职/实习", "employment type"],
+    "work_mode": ["工作方式", "可工作方式", "办公方式", "远程/现场", "work mode"],
+    "experience_length": ["工作年限", "工作经验", "工作经验年限", "从业年限", "years of experience"],
+    "website": ["个人网站", "个人主页", "作品集链接", "博客链接", "github", "github链接", "个人链接", "portfolio url", "website"],
+    "linkedin": ["linkedin", "领英", "领英链接", "linkedin url"],
+    "summary": ["自我评价", "个人简介", "个人介绍", "个人总结", "个人优势", "自我描述", "自我介绍", "关于我", "self evaluation", "summary"]
+  },
+  "education": {
+    "school": ["学校", "学校名称", "毕业院校", "就读学校", "院校名称", "所在院校", "学校全称", "毕业学校", "university", "school name"],
+    "degree": ["学历", "学位", "最高学历", "最高学位", "学历层次", "学历/学位", "就读学历", "education level", "degree"],
+    "faculty": ["学院", "院系", "学院名称", "院系名称", "所属学院", "所在学院", "所在院系", "学部", "faculty", "college"],
+    "discipline": ["学科门类", "学科大类", "所属学科门类", "专业门类", "门类", "专业所属学科门类"],
+    "major_group": ["专业类", "专业类别", "专业大类", "学科类别", "学科分类", "一级学科", "一级学科名称", "专业分类", "所属专业类", "major category"],
+    "major": ["专业", "所学专业", "专业名称", "主修专业", "专业全称", "就读专业", "专业方向", "major", "field of study"],
+    "education_start": ["入学时间", "入学日期", "入学年月", "教育开始时间", "开始时间", "开始年月", "enrollment date"],
+    "graduation": ["毕业时间", "毕业日期", "毕业年月", "预计毕业时间", "预计毕业年月", "毕业年份", "结束时间", "结束年月", "graduation date"],
+    "gpa": ["绩点", "平均绩点", "成绩排名", "gpa", "grade point average"],
+    "coursework": ["主修课程", "相关课程", "核心课程", "专业课程", "relevant coursework"]
+  },
+  "experience": {
+    "employer": ["公司", "公司名称", "工作单位", "实习公司", "实习单位", "企业名称", "所在公司", "单位名称", "雇主", "company", "employer"],
+    "position": ["职位", "职位名称", "岗位", "岗位名称", "实习岗位", "担任职位", "职务", "曾任职位", "job title", "position"],
+    "work_start": ["开始时间", "开始年月", "开始日期", "入职时间", "工作开始时间", "实习开始时间", "任职开始时间", "start date"],
+    "work_end": ["结束时间", "结束年月", "结束日期", "离职时间", "工作结束时间", "实习结束时间", "任职结束时间", "end date"],
+    "work_details": ["工作描述", "工作内容", "实习内容", "实习描述", "工作经历描述", "岗位内容", "业务背景", "描述", "描述内容", "work description", "job description"],
+    "work_duties": ["工作职责", "岗位职责", "主要职责", "实习职责", "个人职责", "核心职责", "职责描述", "负责内容", "承担工作", "responsibilities", "duties"],
+    "work_results": ["工作业绩", "工作成果", "实习成果", "主要业绩", "核心成果", "业务成果", "主要产出", "工作成就", "成果与产出", "achievements", "results"]
+  },
+  "internship": {
+    "employer": ["实习公司", "实习单位", "公司名称", "公司", "单位名称", "company"],
+    "position": ["实习岗位", "实习职位", "职位名称", "岗位名称", "担任职务", "position"],
+    "work_start": ["开始时间", "实习开始时间", "开始年月", "入职时间", "start date"],
+    "work_end": ["结束时间", "实习结束时间", "结束年月", "离职时间", "end date"],
+    "work_details": ["实习描述", "实习内容", "实习经历描述", "工作内容", "业务介绍", "描述", "description"],
+    "work_duties": ["实习职责", "工作职责", "主要职责", "岗位职责", "个人职责", "负责内容", "responsibilities"],
+    "work_results": ["实习成果", "工作业绩", "工作成果", "核心产出", "主要成果", "业绩", "achievements"]
+  },
+  "projects": {
+    "project": ["项目名称", "项目标题", "项目全称", "实践项目名称", "课题名称", "校内实践名称", "项目名", "project name", "project title"],
+    "project_role": ["项目角色", "在项目中担任的角色", "项目中担任的角色", "担任角色", "团队角色", "团队中的角色", "项目职务", "项目身份", "角色", "role in project", "project role"],
+    "project_start": ["项目开始时间", "开始时间", "开始年月", "开始日期", "start date"],
+    "project_end": ["项目结束时间", "结束时间", "结束年月", "结束日期", "end date"],
+    "project_details": ["项目描述", "项目简介", "项目介绍", "项目背景", "项目背景与内容", "项目主要内容", "项目概况", "项目简述", "项目内容", "项目经历描述", "描述", "project description", "project overview"],
+    "project_duties": ["项目职责", "个人职责", "主要职责", "承担职责", "负责内容", "本人分工", "项目分工", "个人分工", "个人贡献", "项目中承担的工作", "在项目中的职责", "核心工作", "职责描述", "职责", "project responsibilities", "my contribution", "duties"],
+    "project_results": ["项目成果", "项目业绩", "项目产出", "项目收获", "主要成果", "核心成果", "最终成果", "项目成效", "project results", "project achievements", "outcomes"],
+    "project_tech": ["技术栈", "项目技术栈", "项目技术", "使用的技术", "主要技术栈", "技术工具", "核心技术", "tech stack", "technologies"]
+  },
   "competitions": {
     "contest_name": ["竞赛名称", "比赛名称", "赛事名称", "参赛名称", "竞赛项目名称", "竞赛项目", "竞赛名", "名称", "competition name", "contest name", "competition title"],
     "contest_prize": ["所获奖项", "获奖奖项", "获奖等级", "奖项名称", "奖项等级", "奖项", "获奖名次", "奖次", "竞赛成绩", "获奖情况", "prize", "award", "award received"],
     "contest_level": ["赛事级别", "竞赛级别", "获奖级别", "比赛级别", "竞赛等级", "级别", "competition level"],
     "contest_date": ["获奖年月", "获奖时间", "获奖日期", "获奖年份", "award date"],
-    "contest_issuer": ["颁奖单位", "授奖单位", "颁发机构", "颁奖机构", "颁奖方", "issuer"],
+    "contest_issuer": ["颁奖单位", "授奖单位", "颁发机构", "颁奖机构", "颁奖方", "主办方", "issuer"],
     "contest_role": ["担任角色", "角色", "参赛角色", "团队角色", "队内角色", "role", "team role"],
     "contest_start": ["开始时间", "参赛开始时间", "比赛开始日期", "start date"],
     "contest_end": ["结束时间", "参赛结束时间", "比赛结束日期", "end date"],
     "contest_details": ["描述", "竞赛描述", "赛事描述", "比赛描述", "竞赛经历描述", "参赛情况", "参赛经历描述", "获奖描述", "赛事介绍", "竞赛简介", "描述内容", "description", "competition description"]
   },
-  "projects": {
-    "project": ["项目名称", "项目全称", "实践项目名称", "课题名称", "project name"],
-    "project_role": ["在项目中担任的角色", "项目角色", "团队角色", "担任角色", "团队中的角色", "项目中的身份", "role in project"],
-    "project_details": ["项目描述", "项目背景与内容", "项目主要内容", "项目概况", "项目简述", "项目介绍", "描述", "project overview"],
-    "project_duties": ["个人贡献", "主要职责", "承担职责", "负责内容", "本人分工", "个人职责", "个人承担的工作", "my contribution"],
-    "project_tech": ["技术栈", "使用的技术", "主要技术栈", "技术工具", "tech stack"]
-  },
   "awards": {
-    "awards": ["荣誉称号", "奖项全称", "奖项名称", "奖励名称"],
-    "award_description": ["获奖说明", "奖项简介", "获奖事由", "描述"],
-    "award_date": ["授奖日期", "获奖时间", "授予时间"]
+    "awards": ["奖项名称", "荣誉称号", "奖项全称", "奖励名称", "获奖名称", "荣誉名称", "获奖情况", "竞赛获奖", "名称", "award name", "honors"],
+    "award_issuer": ["颁奖单位", "授奖单位", "颁发机构", "颁奖机构", "主办单位", "issuer"],
+    "award_description": ["获奖说明", "奖项简介", "获奖事由", "奖项描述", "获奖描述", "描述", "description"],
+    "award_date": ["获奖时间", "获奖日期", "获奖年月", "授奖日期", "授予时间", "获得时间", "award date"]
+  },
+  "certifications": {
+    "certification": ["证书名称", "资格证书", "证书全称", "认证名称", "证书", "名称", "certificate name", "certification"],
+    "certificate_issuer": ["颁发机构", "发证机构", "颁发单位", "发证单位", "认证机构", "issuer"],
+    "certificate_date": ["获得时间", "颁发时间", "发证时间", "获取时间", "获得日期", "证书获得时间", "issue date"]
+  },
+  "languages": {
+    "languages": ["语言", "语种", "语言名称", "外语语种", "掌握语言", "language"],
+    "language_level": ["熟练程度", "精通程度", "掌握程度", "外语水平", "外语等级", "英语等级", "语言等级", "考试成绩", "proficiency"]
+  },
+  "skills": {
+    "skills": ["技能", "专业技能", "技能名称", "掌握技能", "特长技能", "技术技能", "编程语言", "skills"]
   },
   "additional_sections": {
-    "extra_title": ["其他信息标题", "补充信息标题", "条目名称", "标题"],
-    "extra_content": ["其他信息内容", "补充信息内容", "条目说明", "详细内容", "内容", "描述"]
+    "extra_title": ["其他信息标题", "补充信息标题", "条目名称", "标题", "title"],
+    "extra_content": ["其他信息内容", "补充信息内容", "条目说明", "详细内容", "内容", "描述", "content"]
   }
 }

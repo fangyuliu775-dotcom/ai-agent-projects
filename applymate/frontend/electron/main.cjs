@@ -79,24 +79,26 @@ function allowedApi(method, pathname) {
     }
     return false
   }
-  if (method === 'PUT' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/jd\/\d{1,2}$/.test(pathname)) return true
-  if (method === 'POST' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/(?:layout|phrase\/\d{1,2})$/.test(pathname)) return true
+  if (method === 'PUT' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/(?:jd\/\d{1,2}|rewrites\/rw_[0-9]{1,4})$/.test(pathname)) return true
+  if (method === 'POST' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/(?:jd|layout|phrase\/\d{1,2})$/.test(pathname)) return true
   if (pathname === '/api/matching/jd/image') return method === 'POST'
   if (pathname === '/api/matching/sessions') return method === 'GET' || method === 'POST'
-  if (pathname === '/api/matching/supplements') return method === 'GET'
-  if (method === 'PATCH' && /^\/api\/matching\/supplements\/[a-z_]+(?::[0-9a-f]{24})?$/.test(pathname)) return true
+  if (pathname === '/api/matching/supplements') return method === 'GET' || method === 'POST'
+  if (['PATCH', 'PUT', 'DELETE'].includes(method) && /^\/api\/matching\/supplements\/[a-z_]+(?::[0-9a-f]{24})?$/.test(pathname)) return true
   if (method === 'GET' && /^\/api\/matching\/sessions\/[a-f0-9]{32}(?:\/question)?$/.test(pathname)) return true
-  if (method === 'PUT' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/answers\/field_[0-9]{3,6}$/.test(pathname)) return true
+  if (method === 'PUT' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/answers\/(?:batch|field_[0-9]{3,6})$/.test(pathname)) return true
   if (method === 'POST' && /^\/api\/matching\/sessions\/[a-f0-9]{32}\/(?:cancel|skip\/field_[0-9]{3,6})$/.test(pathname)) return true
   if (method === 'GET') {
-    return ['/api/health', '/api/resume/profile', '/api/resume/profile/versions'].includes(pathname)
+    return ['/api/health', '/api/resume/profile', '/api/resume/profile/versions', '/api/resume/attachments'].includes(pathname)
       || /^\/api\/resume\/profile\/versions\/[1-9]\d*$/.test(pathname)
   }
   if (method === 'PUT') return pathname === '/api/resume/profile'
   if (method === 'POST') {
     return pathname === '/api/resume/parse'
+      || pathname === '/api/resume/attachments'
       || /^\/api\/resume\/profile\/versions\/[1-9]\d*\/restore$/.test(pathname)
   }
+  if (method === 'DELETE') return /^\/api\/resume\/attachments\/[a-f0-9]{32}$/.test(pathname)
   return false
 }
 
@@ -144,7 +146,7 @@ async function handleProtocol(request) {
   if (request.method !== 'GET' || url.search) return new Response(null, { status: 404 })
 
   const isPage = pagePaths.has(url.pathname)
-  const asset = /^\/assets\/[a-zA-Z0-9_.-]+$/.test(url.pathname)
+  const asset = /^\/assets\/[a-zA-Z0-9_.-]+$/.test(url.pathname) || ['\/icon.png', '\/favicon.png', '\/icon.svg'].includes(url.pathname)
   const type = isPage ? 'text/html; charset=utf-8' : mimeTypes[path.extname(url.pathname)]
   if ((!isPage && !asset) || !type) return new Response(null, { status: 404 })
   const filename = isPage ? 'index.html' : url.pathname.slice(1)
@@ -206,10 +208,12 @@ function installMenu() {
   ]))
 }
 
+const appIconPath = path.join(__dirname, 'assets', 'icon.png')
+
 function createWindow(desktopSession) {
   const window = new BrowserWindow({
     width: 1400, height: 900, minWidth: 760, minHeight: 620,
-    title: 'ApplyMate', backgroundColor: '#f7f7fa', show: false,
+    title: 'ApplyMate', backgroundColor: '#f6f7f9', icon: appIconPath, show: false,
     webPreferences: {
       session: desktopSession,
       preload: path.join(__dirname, 'preload.cjs'),
@@ -357,6 +361,9 @@ for (const [channel, method] of [
 }
 
 app.whenReady().then(() => {
+  if (process.platform === 'darwin' && app.dock) {
+    try { app.dock.setIcon(appIconPath) } catch { /* ignore */ }
+  }
   const desktopSession = session.fromPartition('applymate-desktop')
   hardenSession(desktopSession)
   installMenu()

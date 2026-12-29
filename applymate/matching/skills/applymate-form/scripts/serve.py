@@ -5,7 +5,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 FIXTURES = Path(__file__).resolve().parents[4] / 'chrome-extension' / 'tests'
-PAGES = ('field-catalog.html', 'section-map.html', 'generic-fields.html', 'section-tree.html', 'tencent-campus.html', 'first-scan.html', 'discovery.html', 'competitions.html', 'campus.html', 'dynamic.html', 'form.html')
+PAGES = ('dropdowns.html', 'component-probes.html', 'smart-scan.html', 'action-signals.html', 'field-catalog.html', 'section-map.html', 'generic-fields.html', 'section-tree.html', 'tencent-campus.html', 'first-scan.html', 'discovery.html', 'competitions.html', 'campus.html', 'dynamic.html', 'form.html')
 
 
 class Handler(BaseHTTPRequestHandler):

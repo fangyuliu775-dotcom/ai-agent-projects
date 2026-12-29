@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ApplyMate",
-  "version": "0.13.1",
+  "version": "0.42.0",
   "description": "识别招聘表单，从 ApplyMate 桌面端获取简历建议，一键填写官网简历。",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "activeTab", "scripting", "nativeMessaging"],

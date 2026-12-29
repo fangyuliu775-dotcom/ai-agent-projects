@@ -6,6 +6,7 @@ from starlette.concurrency import run_in_threadpool
 
 from chrome_bridge import MemoryBridge, create_bridge_router
 from matching.routes import make_router
+from resume.attachments import router as attachments_router
 from resume.errors import ResumeError
 from resume.extract import extract_doc_text, extract_docx_text, extract_pdf_text
 from resume.profile_routes import router as profile_router
@@ -17,6 +18,7 @@ from resume.workflow import parse_resume_text
 app = FastAPI(title="ApplyMate")
 app.add_middleware(CareerUploadGuard)
 app.include_router(profile_router)
+app.include_router(attachments_router)
 app.include_router(career_router)
 app.include_router(coach_router)
 bridge_state = MemoryBridge()

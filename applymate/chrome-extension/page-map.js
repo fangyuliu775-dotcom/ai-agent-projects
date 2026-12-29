@@ -1,5 +1,6 @@
 // Structure-only pass. Node references stay in the isolated world. This module has no executor.
 ;(() => {
+  globalThis.applyMateDropdownResults=new WeakMap()
   const heading = 'h2,h3,h4,h5,h6,[role=heading],legend,summary,caption,.group-title,[class*="section-title" i],[class*="sectionTitle" i]'
   const region = 'section,article,fieldset,details,table,[role=region],[role=tabpanel],[role=dialog],[data-section]'
   const excluded = 'nav,footer,aside,[role=navigation],[role=contentinfo],[role=banner],[role=alert],[role=menu],[role=option],[role=listbox],[role=combobox],[aria-live],[contenteditable],output,[data-ad],[role=complementary]'
@@ -22,7 +23,7 @@
   }
   const parent = el => el.parentElement || el.getRootNode().host || el.ownerDocument.defaultView?.frameElement
   const keyFor = text => text?.trim().replace(/\s+/g,' ').replace(/^[＊*\s]+|[＊*：:\s]+$/g,'').replace(/\s*[（(]\d+[）)]$/,'')
-  globalThis.applyMateBuildMap = ({scopes,moduleRoots,campusNames,fields,anchors,fieldAnchors,visible,caption,isPrivate,possibleAnswer,disabled,locate}) => {
+  globalThis.applyMateBuildMap = ({scopes,moduleRoots,campusNames,fields,anchors,fieldAnchors,visible,caption,isPrivate,possibleAnswer,disabled,locate,capture,componentInfo}) => {
     const boxes = new Map(), ranges = new Set(), actions = new Map(), order = new Map()
     const invalid = el => !el || el.closest(excluded) || possibleAnswer(el)
     function clean(raw) {
@@ -67,8 +68,9 @@
         if (!visible(link) || link.closest('footer,[role=contentinfo],[role=combobox],[role=listbox]') ||
           link.matches('input,select,textarea,[role=combobox],[aria-haspopup]')) continue
         const tab=link.matches('[role=tab]'), disclosure=link.hasAttribute('aria-expanded')
+        if (!tab && disclosure && globalThis.applyMateEntrances.addText(link)) continue
         const fragment=link.getAttribute('href') || link.getAttribute('data-target')
-        if (!tab && !disclosure && !fragment && !link.closest('nav,[role=navigation]')) continue
+        if (!tab && !disclosure && (!fragment || link.matches('button,[role=button]')) && !link.closest('nav,[role=navigation]')) continue
         const key=fragment?.startsWith('#') ? fragment.slice(1) : link.getAttribute('aria-controls')
         const target=key && root.getElementById(key)
         if (!target || target.contains(link) || target.closest(excluded) || target.matches('input,textarea,select,button,[role=listbox]')) continue
@@ -79,7 +81,9 @@
         if (tab || disclosure) actions.set(link,{kind:tab?'tab':'expand',target})
       }
     }
-    function headings(root) {
+    function headings(root, extra) {
+      const cardSelector = globalThis.applyMateAdapters?.sectionCardSelector
+      const hasAddIn = box => extra && [...extra.keys()].some(el => box.contains(el))
       for (const head of root.querySelectorAll(heading)) {
         const toggle=head.querySelector(':scope > button[aria-expanded],:scope > [role=button][aria-expanded]')
         if (toggle && actions.has(toggle)) continue // already bound by aria-controls
@@ -91,10 +95,11 @@
         // A heading wrapper with no fields is not a second section. Walk up to the card.
         while (box.parentElement && box.matches('div,header,span') && !boxes.has(box) && !moduleRoots.has(box) &&
           !box.matches(region) && !box.querySelector('input,textarea,select,[role=combobox]') &&
-          !box.parentElement.matches('main,form,body,[role=form]') && box.querySelectorAll(heading).length===1) {
+          !box.parentElement.matches('main,form,body,[role=form]') && box.parentElement.querySelectorAll(heading).length===1) {
           box=box.parentElement
         }
-        if (!box.closest('form,[role=form]') && !box.querySelector(evidence) && !boxes.has(box) && !(box.matches(region) && canonical(title))) continue
+        const knownCard = !!(cardSelector && box.matches(cardSelector) && (canonical(title) || hasAddIn(box)))
+        if (!box.closest('form,[role=form]') && !box.querySelector(evidence) && !boxes.has(box) && !(box.matches(region) && canonical(title)) && !knownCard && !hasAddIn(box)) continue
         if (box.matches('body,form,main,[role=form]') || box.querySelectorAll(':scope > :is('+heading+')').length>1) {
           // A flat sequence of headings defines sibling ranges, not a single shared container.
           let next=head.nextElementSibling
@@ -135,8 +140,9 @@
     }
     for (const root of scopes) {
       for (const el of root.querySelectorAll('*')) order.set(el,order.size)
+      const extra=globalThis.applyMateEntrances?.evidence(root,visible) || new Map()
       references(root)
-      headings(root)
+      headings(root, extra)
       for (const box of root.querySelectorAll(region+',form > div,[role=form] > div')) {
         if (boxes.has(box) || invalid(box) || !visible(box) || box.matches('fieldset:disabled')) continue
         const labelled=box.getAttribute('aria-labelledby')?.split(/\s+/).map(id=>label(root.getElementById(id))).find(Boolean)
@@ -151,15 +157,20 @@
         }
       }
       siblingCards(root)
-      for (const el of root.querySelectorAll('button,[role=button],[aria-expanded],[tabindex],a:not([href]),[style*="pointer"]')) {
+      const controls=root.querySelectorAll('button,[role=button],[aria-expanded],[tabindex],a:not([href]),[style*="pointer"]')
+      const addPattern=/^(?:[+＋]\s*)?(?:(?:立即|去|点击|点此|再|继续)?(?:添加|新增|增加|新建|补充|补录)|add\b|create new\b)|^[＋+]$/i
+      const {danger:dangerText,benignLabel}=globalThis.applyMateEntrances
+      for (const el of new Set([...controls,...extra.keys()])) {
         if (actions.has(el) || !visible(el) || invalid(el) || el.matches('a[href],input,[role=tab],[aria-haspopup]') ||
             el.parentElement?.closest('button,[role=button]')) continue
-        const raw=el.getAttribute('aria-label') || el.title || el.textContent.trim()
-        if (el.getAttribute('aria-expanded')==='false' && !el.matches('[role=combobox]')) {
+        const texts=[el.textContent.trim(),el.getAttribute('aria-label')?.trim(),el.title?.trim()].filter(Boolean)
+        if (el.getAttribute('aria-expanded')==='false' && !el.matches('[role=combobox]') && !globalThis.applyMateEntrances.addText(el)) {
           actions.set(el,{kind:'expand'})
           continue
         }
-        if (/^(?:[+＋]\s*)?(?:添加|新增|增加|add\b|create new\b)|^[＋+]$/i.test(raw)) actions.set(el,{kind:'add'})
+        const safeAdd=texts.length && !texts.some(s=>dangerText.test(s)) && texts.some(s=>addPattern.test(s)) &&
+          texts.every(s=>addPattern.test(s) || benignLabel(s,'',v=>v) || !!globalThis.applyMateModuleName?.(s))
+        if (safeAdd || extra.get(el)) actions.set(el,{kind:'add',plus:extra.get(el)===true})
       }
     }
     for (const [box,title] of moduleRoots) {
@@ -199,9 +210,12 @@
     const field_catalog=[]
     const anchorFor=(i)=>fieldAnchors?.[i] || anchors[i]
     function component(el,field) {
+      const adapters=globalThis.applyMateAdapters || {}
+      const cascader=adapters.cascaderSelector || '.el-cascader,.ant-cascader,.ant-cascader-picker,.arco-cascader,.semi-cascader,[aria-haspopup=tree]'
+      const multi=adapters.multiSelectSelector || 'select[multiple],.ant-select-multiple,.el-select--multiple,[aria-multiselectable=true]'
       if (el.isContentEditable) return 'rich_text'
-      if (el.closest('.el-cascader,.ant-cascader,.ant-cascader-picker,.arco-cascader,.semi-cascader,[aria-haspopup=tree]')) return 'cascader'
-      if (el.matches('select[multiple],.ant-select-multiple,.el-select--multiple,[aria-multiselectable=true]') ||
+      if (el.closest(cascader)) return 'cascader'
+      if (el.matches(multi) ||
           el.querySelector('.el-select__tags,.ant-select-selection-overflow,[aria-multiselectable=true]')) return 'multi_select'
       if (field.type==='combobox' && (el.matches('input[type=search],[aria-autocomplete=list]') || el.querySelector('input[type=search],[aria-autocomplete=list]'))) return 'search_select'
       if (el.matches('input') && el.closest('.ant-picker,.el-date-editor,.semi-datepicker-range-input,.arco-picker-range')) return 'date_picker'
@@ -238,17 +252,23 @@
     }
     for (const [i,field] of fields.entries()) {
       const anchor=anchorFor(i)
-      const section=owner(anchors[i])?.data
-      const options=(field.options || []).map(o=>o.label).filter(Boolean)
-      const kind=component(anchors[i],field)
+      const proof=globalThis.applyMateAddedOwner?.(anchors[i])
+      const section=(owner(anchors[i]) || boxes.get(proof?.box))?.data
+      const observed=globalThis.applyMateDropdownResults?.get(anchors[i])
+      const menu=observed && observed.label===field.label && observed.group===field.group &&
+        observed.type===field.type && observed.owner===owner(anchors[i])?.box ? observed : null
+      const options=menu ? menu.options : (field.options || []).map(o=>o.label).filter(Boolean)
+      const info=componentInfo?.get(anchors[i])
+      const kind=info?.kind || component(anchors[i],field)
       const compound=['radio','checkbox'].includes(field.type) ? {kind:field.type,role:'choice_group'} :
         field.type==='file'?{kind:'attachment',role:'upload'}:null
       const meta={component:kind,placeholder:field.placeholder,field_id:field.field_key,field_label:field.label || null,field_type:field.type,
         native_type:field.native_type || field.type,required:!!field.required,label_source:field.label_source || 'unidentified',
         confidence:Number(field.confidence || 0),group:field.group || null,section_id:section?.section_id || null,
-        section_instance_index:Number(field.group?.match(/ (\d+)$/)?.[1] || 1),visibility:field.trigger_locator || visible(anchors[i])?'visible':'unavailable',
-        enabled:!disabled(anchor),option_count:options.length,
-        options,accept:field.accept || [],compound,locator:field.trigger_locator || field.locator,
+        section_instance_index:Number(field.group?.match(/ (\d+)$/)?.[1] || 1),visibility:field.trigger_locator || visible(anchors[i]) || visible(anchor)?'visible':'unavailable',
+        ...(info?{review_only:true,component_reason:info.reason}:{}),
+        enabled:!info?.locked && !disabled(anchor),option_count:options.length,
+        ...(menu?{option_status:menu.status}:{}),options,accept:field.accept || [],compound,locator:field.trigger_locator || field.locator,
         ...(field.semantic_key ? {semantic_key:field.semantic_key,semantic_label:field.semantic_label,
           semantic_confidence:field.semantic_confidence,semantic_source:field.semantic_source} : {})}
       field_catalog.push(meta)
@@ -268,6 +288,20 @@
       if (section.state==='empty' && section.actions.some(a=>a.kind==='expand')) section.state='collapsed'
       if (section.state==='empty' && section.actions.some(a=>a.kind==='add')) section.state='add_candidate'
     }
+    // Keep the actual nodes private to this scan. Repeated headings have distinct IDs.
+    capture?.({ordered,owner,actions,ranges,heading,canonical,scopes,visible,isPrivate,possibleAnswer,disabled,excluded,anchorFor})
+    const targets = new Map(ordered.map(item => [item.id, item]));
+    const scanUrl = location.href;
+    globalThis.applyMateLocateReadOnlySection = id => {
+      const item = targets.get(id);
+      if (!item || location.href !== scanUrl || !item.box.isConnected) return false;
+      // Prefer the content region over a navigation link. A collapsed panel may only have a visible trigger.
+      const el = visible(item.box) ? item.box : item.anchor;
+      if (!el?.isConnected || !visible(el)) return false;
+      el.scrollIntoView({block:'center',inline:'nearest'});
+      el.animate([{outline:'3px solid #7655dd',outlineOffset:'3px'},{outline:'3px solid transparent'}],1800);
+      return true;
+    };
     return {version:1,mode:'read_only',sections,unassigned_field_keys,
       field_catalog,components:fields.map(f=>({field_key:f.field_key,kind:f.type}))}
   }

@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, Check, ChevronRight, FileText, FileUp, GitCompareArrows, History as HistoryIcon, LoaderCircle, PenLine, UploadCloud } from 'lucide-react'
-import { resumeApi, resumeExtensions, resumeFormatHint, type SavedResume } from './api'
+import { ArrowDown, Check, ChevronRight, Database, FileText, FileUp, GitCompareArrows, History as HistoryIcon, LoaderCircle, Paperclip, PenLine, Plus, Trash2, UploadCloud } from 'lucide-react'
+import {
+  attachmentAccept, attachmentApi, attachmentKindLabels, formatBytes, resumeApi, resumeExtensions, resumeFormatHint,
+  type AttachmentInfo, type AttachmentKind, type SavedResume,
+} from './api'
 import { Dialog } from './Dialog'
 import { dateLabel, History } from './History'
+import { matchingApi, type Supplement } from './matching'
 import { SectionCard, SectionContent } from './ResumeSections'
 import { changedSections, sections, type ResumeProfile, type SectionId } from './resume'
 
@@ -42,7 +46,14 @@ export function MyResume() {
   const [history, setHistory] = useState(false)
   const [comparison, setComparison] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [supplements, setSupplements] = useState<Supplement[]>([])
+  const [suppEditor, setSuppEditor] = useState<{ key?: string; label: string; value: string } | null>(null)
+  const [suppBusy, setSuppBusy] = useState(false)
+  const [attachments, setAttachments] = useState<AttachmentInfo[]>([])
+  const [attKind, setAttKind] = useState<AttachmentKind>('resume')
+  const [attBusy, setAttBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const attInput = useRef<HTMLInputElement>(null)
   const current = master.status === 'ready' ? master.value : null
   const display = draft?.profile ?? current?.profile
   const diff = draft && current ? changedSections(current.profile, draft.profile) : []
@@ -55,8 +66,65 @@ export function MyResume() {
     }).catch((reason: Error) => {
       if (!controller.signal.aborted) setMaster({ status: 'failed', message: reason.message })
     })
+    void matchingApi.supplements().then(rows => {
+      if (!controller.signal.aborted) setSupplements(rows)
+    }).catch(() => { /* optional */ })
+    void attachmentApi.list(controller.signal).then(rows => {
+      if (!controller.signal.aborted) setAttachments(rows)
+    }).catch(() => { /* optional */ })
     return () => controller.abort()
   }, [loadAttempt])
+
+  async function uploadAttachment(file?: File) {
+    if (!file) return
+    setAttBusy(true); setError(''); setSuccess('')
+    try {
+      const saved = await attachmentApi.upload(file, attKind, attachmentKindLabels[attKind])
+      setAttachments(prev => [saved, ...prev.filter(x => x.id !== saved.id)])
+      setSuccess(`已上传附件：${saved.filename}`)
+    } catch (e) { setError((e as Error).message) }
+    finally { setAttBusy(false) }
+  }
+
+  async function removeAttachment(id: string) {
+    setAttBusy(true); setError('')
+    try {
+      await attachmentApi.remove(id)
+      setAttachments(prev => prev.filter(x => x.id !== id))
+    } catch (e) { setError((e as Error).message) }
+    finally { setAttBusy(false) }
+  }
+
+  async function saveSupplement() {
+    if (!suppEditor || !suppEditor.label.trim() || !suppEditor.value.trim()) return
+    setSuppBusy(true); setError('')
+    try {
+      const saved = suppEditor.key
+        ? await matchingApi.updateSupplement(suppEditor.key, { label: suppEditor.label.trim(), value: suppEditor.value.trim(), reusable: true })
+        : await matchingApi.createSupplement({ label: suppEditor.label.trim(), value: suppEditor.value.trim(), reusable: true })
+      setSupplements(prev => [saved, ...prev.filter(x => x.key !== saved.key)])
+      setSuppEditor(null)
+    } catch (e) { setError((e as Error).message) }
+    finally { setSuppBusy(false) }
+  }
+
+  async function removeSupplement(key: string) {
+    setSuppBusy(true); setError('')
+    try {
+      await matchingApi.deleteSupplement(key)
+      setSupplements(prev => prev.filter(x => x.key !== key))
+    } catch (e) { setError((e as Error).message) }
+    finally { setSuppBusy(false) }
+  }
+
+  async function toggleSupplement(item: Supplement) {
+    setSuppBusy(true); setError('')
+    try {
+      const updated = await matchingApi.reuse(item.key, !item.reusable)
+      setSupplements(prev => prev.map(x => x.key === updated.key ? updated : x))
+    } catch (e) { setError((e as Error).message) }
+    finally { setSuppBusy(false) }
+  }
 
   useEffect(() => {
     if (!draft) return
@@ -148,9 +216,7 @@ export function MyResume() {
     <div className="page-heading">
       <div className="page-heading-text">
         <h1>主简历</h1>
-        {current ? <p>最后更新 <time dateTime={current.updated_at}>{dateLabel(current.updated_at)}</time>
-          <span className="meta-dot" aria-hidden="true">·</span> 版本 {current.version_id}</p>
-          : <p>查看和管理你保存的主简历。</p>}
+        {current && <p>版本 {current.version_id}<span className="meta-dot" aria-hidden="true">·</span><time dateTime={current.updated_at}>{dateLabel(current.updated_at)}</time></p>}
       </div>
       {display && <div className="page-actions">
         <button className="button secondary" onClick={openPicker} title="支持 PDF 和 Word（DOC、DOCX），最大 50 MB" disabled={!!busy || master.status !== 'ready'}><FileUp size={18} /> {uploadLabel}</button>
@@ -199,12 +265,132 @@ export function MyResume() {
         {sections.map((section) => <SectionCard key={section.id} section={section} profile={display} editing={editing === section.id}
           changed={diff.includes(section)} locked={!!busy} onEdit={() => startEdit(section.id)}
           onChange={(profile) => { if (draft) keepDraft({ ...draft, profile }) }} />)}
+
+        <section id="section-knowledge" className="section-card">
+          <div className="section-heading">
+            <div className="section-title">
+              <span className="section-icon"><Database size={16} aria-hidden="true" /></span>
+              <h3>网申资料库</h3>
+              <span className="count-tag">{supplements.length} 项</span>
+            </div>
+            <button type="button" className="button secondary sm" disabled={suppBusy} onClick={() => setSuppEditor({ label: '', value: '' })}>
+              <Plus size={14} />新增资料
+            </button>
+          </div>
+          <div className="section-body">
+            {suppEditor && (
+              <div className="kb-editor">
+                <input className="fill-input" placeholder="字段名称（如 意向城市、可入职时间）" maxLength={100}
+                  value={suppEditor.label} onChange={e => setSuppEditor({ ...suppEditor, label: e.target.value })} />
+                <input className="fill-input" placeholder="内容" maxLength={4000}
+                  value={suppEditor.value} onChange={e => setSuppEditor({ ...suppEditor, value: e.target.value })} />
+                <div className="page-actions">
+                  <button type="button" className="button subtle sm" disabled={suppBusy} onClick={() => setSuppEditor(null)}>取消</button>
+                  <button type="button" className="button primary sm" disabled={suppBusy || !suppEditor.label.trim() || !suppEditor.value.trim()} onClick={() => void saveSupplement()}>保存</button>
+                </div>
+              </div>
+            )}
+            {supplements.length === 0 ? (
+              <p className="muted">暂无网申复用资料</p>
+            ) : (
+              <div className="kb-grid">
+                {supplements.map(item => (
+                  <div key={item.key} className={`kb-item${item.reusable ? '' : ' is-off'}`}>
+                    <div className="kb-item-main">
+                      <strong>{item.label}</strong>
+                      <span>{Array.isArray(item.value) ? item.value.join('、') : item.value}{item.other ? ` · ${item.other}` : ''}</span>
+                    </div>
+                    <div className="kb-item-actions">
+                      <button type="button" className="button subtle sm" disabled={suppBusy} onClick={() => void toggleSupplement(item)}>
+                        {item.reusable ? '已启用' : '已停用'}
+                      </button>
+                      <button type="button" className="icon-button subtle" aria-label="编辑" disabled={suppBusy}
+                        onClick={() => setSuppEditor({ key: item.key, label: item.label, value: Array.isArray(item.value) ? item.value.join('、') : item.value })}>
+                        <PenLine size={14} />
+                      </button>
+                      <button type="button" className="icon-button subtle bridge-job-delete" aria-label="删除" disabled={suppBusy}
+                        onClick={() => void removeSupplement(item.key)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section id="section-attachments" className="section-card">
+          <input
+            ref={attInput}
+            className="visually-hidden"
+            type="file"
+            accept={attachmentAccept}
+            tabIndex={-1}
+            disabled={attBusy}
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              void uploadAttachment(f)
+            }}
+          />
+          <div className="section-heading">
+            <div className="section-title">
+              <span className="section-icon"><Paperclip size={16} aria-hidden="true" /></span>
+              <h3>附件材料库</h3>
+              <span className="count-tag">{attachments.length} 项</span>
+            </div>
+            <div className="page-actions">
+              <select
+                className="att-kind-select"
+                aria-label="附件类型"
+                value={attKind}
+                disabled={attBusy}
+                onChange={e => setAttKind(e.target.value as AttachmentKind)}
+              >
+                {(Object.keys(attachmentKindLabels) as AttachmentKind[]).map(k => (
+                  <option key={k} value={k}>{attachmentKindLabels[k]}</option>
+                ))}
+              </select>
+              <button type="button" className="button secondary sm" disabled={attBusy} onClick={() => attInput.current?.click()}>
+                <UploadCloud size={14} />{attBusy ? '上传中…' : '上传附件'}
+              </button>
+            </div>
+          </div>
+          <div className="section-body">
+            {attachments.length === 0 ? (
+              <p className="muted">暂无已同步附件</p>
+            ) : (
+              <div className="kb-grid">
+                {attachments.map(item => (
+                  <div key={item.id} className="kb-item">
+                    <div className="kb-item-main">
+                      <strong>
+                        <span className="match-tag matched">{attachmentKindLabels[item.kind]}</span>
+                        {' '}{item.filename}
+                      </strong>
+                      <span>{formatBytes(item.size)} · {dateLabel(item.updated_at)}</span>
+                    </div>
+                    <div className="kb-item-actions">
+                      <button type="button" className="icon-button subtle bridge-job-delete" aria-label="删除附件" disabled={attBusy}
+                        onClick={() => void removeAttachment(item.id)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
       <nav className="outline" aria-label="简历目录">
         <h2>简历目录</h2>
         {sections.map((section) => <a key={section.id} href={`#section-${section.id}`}>
           {section.title}{diff.includes(section) && <span className="outline-dot" aria-label="有改动" />}
         </a>)}
+        <a href="#section-knowledge">网申资料库</a>
+        <a href="#section-attachments">附件材料库</a>
       </nav>
     </div>}
 

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>日常实习-投递职位（真实快手脱敏骨架）</title>
+<style>
+  body { font: 14px/1.6 system-ui; margin: 0; padding: 16px; }
+  .resume-form-group { border-top: 1px solid rgba(31,35,41,0.08); padding: 24px 0; display: flex; gap: 80px; }
+  .resume-form-group .group-title { width: 85px; line-height: 24px; font-weight: 600; }
+  .resume-form-group .group-content-wrapper { flex: 1 1; }
+  .resume-form-group .group-content-wrapper .no-content-plus-btn { float: right; line-height: 24px; }
+  .resume-form-group .group-content-wrapper .no-content-plus-btn:hover { color: #ff5000; cursor: pointer; }
+  .resume-form-group .group-content-wrapper .no-content-plus-btn i { margin-right: 8px; }
+  .anticon { display: inline-block; color: inherit; font-style: normal; line-height: 0; text-align: center; vertical-align: -0.125em; }
+  .anticon svg { display: inline-block; }
+  .anticon::before { display: none; }
+  .no-form-item { margin: 8px 0; display: flex; gap: 12px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="root">
+  <section class="home-app ant-layout">
+    <section class="ant-layout">
+      <main class="k-layout-content ant-layout-content">
+        <div class="job-apply-page-bg">
+          <div class="job-apply-page">
+            <div class="resume-form-wrapper">
+              <div class="anchor-container">
+                <a href="#upload-resume">附件简历</a>
+                <a href="#candidateBase">基本信息</a>
+                <a href="#workExperience">工作经历</a>
+                <a href="#projects">项目经历</a>
+                <a href="#educations">教育经历</a>
+                <a href="#selfEvaluate">自我评价</a>
+                <a href="#works">作品</a>
+              </div>
+              <div class="form-container">
+                <div class="resume-form-group">
+                  <div id="upload-resume" class="group-title group-title-with-content">附件简历</div>
+                  <div class="group-content-wrapper">
+                    <span class="upload-resume-btn"><span class="ant-upload" role="button" tabindex="0"><input type="file" accept=".pdf,.docx" style="display:none"><button type="button" class="ant-btn" data-trap><i class="iconfont icon-shangchuan"></i>上传简历</button></span></span>
+                  </div>
+                </div>
+                <div class="resume-form-group">
+                  <div id="candidateBase" class="group-title group-title-with-content">基本信息<span>*</span></div>
+                  <div class="group-content-wrapper">
+                    <div class="no-form-item" name="form-item-name"><span class="no-form-item-label required">姓名<span>*</span></span><span class="no-form-item-control"><input name="name" placeholder="请输入"></span></div>
+                    <div class="no-form-item" name="form-item-phone"><span class="no-form-item-label required">电话<span>*</span></span><span class="no-form-item-control"><input name="phone" placeholder="请输入"></span></div>
+                    <div class="no-form-item" name="form-item-email"><span class="no-form-item-label required">邮箱<span>*</span></span><span class="no-form-item-control"><input name="email" placeholder="请输入"></span></div>
+                  </div>
+                </div>
+                <div class="resume-form-group"><div id="workExperience" class="group-title">工作经历</div><div class="group-content-wrapper"><div class="no-content-plus-btn" data-sec="workExperience"><i aria-label="图标: plus" class="anticon anticon-plus"><svg viewBox="64 64 896 896" data-icon="plus" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M482 152h60q8 0 8 8v704q0 8-8 8h-60q-8 0-8-8V160q0-8 8-8z"></path><path d="M176 474h672q8 0 8 8v60q0 8-8 8H176q-8 0-8-8v-60q0-8 8-8z"></path></svg></i>添加</div></div></div>
+                <div class="resume-form-group"><div id="projects" class="group-title">项目经历</div><div class="group-content-wrapper"><div class="no-content-plus-btn" data-sec="projects"><i aria-label="图标: plus" class="anticon anticon-plus"><svg viewBox="64 64 896 896" data-icon="plus" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M482 152h60q8 0 8 8v704q0 8-8 8h-60q-8 0-8-8V160q0-8 8-8z"></path><path d="M176 474h672q8 0 8 8v60q0 8-8 8H176q-8 0-8-8v-60q0-8 8-8z"></path></svg></i>添加</div></div></div>
+                <div class="resume-form-group"><div id="educations" class="group-title">教育经历</div><div class="group-content-wrapper"><div class="no-content-plus-btn" data-sec="educations"><i aria-label="图标: plus" class="anticon anticon-plus"><svg viewBox="64 64 896 896" data-icon="plus" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M482 152h60q8 0 8 8v704q0 8-8 8h-60q-8 0-8-8V160q0-8 8-8z"></path><path d="M176 474h672q8 0 8 8v60q0 8-8 8H176q-8 0-8-8v-60q0-8 8-8z"></path></svg></i>添加</div></div></div>
+                <div class="resume-form-group">
+                  <div id="selfEvaluate" class="group-title group-title-with-content">自我评价</div>
+                  <div class="group-content-wrapper"><div><span>自我评价</span><textarea class="ant-input self-evaluate-textarea"></textarea></div></div>
+                </div>
+                <div class="resume-form-group"><div id="works" class="group-title">作品</div><div class="group-content-wrapper"><div class="no-content-plus-btn" data-sec="works"><i aria-label="图标: plus" class="anticon anticon-plus"><svg viewBox="64 64 896 896" data-icon="plus" width="1em" height="1em" fill="currentColor" aria-hidden="true" focusable="false"><path d="M482 152h60q8 0 8 8v704q0 8-8 8h-60q-8 0-8-8V160q0-8 8-8z"></path><path d="M176 474h672q8 0 8 8v60q0 8-8 8H176q-8 0-8-8v-60q0-8 8-8z"></path></svg></i>添加</div></div></div>
+              </div>
+            </div>
+            <div class="job-and-action-btns">
+              <div class="job-info">投递职位：示例产品实习生</div>
+              <button type="button" data-trap>取 消</button>
+              <button type="button" data-trap>投 递</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+  </section>
+</div>
+<script>
+  window.ksOpened = [];
+  window.ksBad = 0;
+  const templates = {
+    workExperience: '<div class="no-form-item"><span class="no-form-item-label required">公司名称<span>*</span></span><span class="no-form-item-control"><input placeholder="请输入公司名称"></span></div><div class="no-form-item"><span class="no-form-item-label required">职位名称<span>*</span></span><span class="no-form-item-control"><input placeholder="请输入职位名称"></span></div>',
+    projects: '<div class="no-form-item"><span class="no-form-item-label required">项目名称<span>*</span></span><span class="no-form-item-control"><input placeholder="请输入项目名称"></span></div><div class="no-form-item"><span class="no-form-item-label">项目描述</span><span class="no-form-item-control"><textarea></textarea></span></div>',
+    educations: '<div class="no-form-item"><span class="no-form-item-label required">学校名称<span>*</span></span><span class="no-form-item-control"><input placeholder="请输入学校名称"></span></div><div class="no-form-item"><span class="no-form-item-label">专业</span><span class="no-form-item-control"><input placeholder="请输入专业"></span></div>',
+    works: '<div class="no-form-item"><span class="no-form-item-label">作品链接</span><span class="no-form-item-control"><input placeholder="请输入作品链接"></span></div>',
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-trap]')) { window.ksBad++; return; }
+    const btn = e.target.closest('.no-content-plus-btn');
+    if (!btn) return;
+    const sec = btn.dataset.sec;
+    window.ksOpened.push(sec);
+    const wrap = btn.parentElement;
+    setTimeout(() => {
+      wrap.innerHTML = templates[sec];
+    }, 60);
+  });
+</script>
+</body>
+</html>

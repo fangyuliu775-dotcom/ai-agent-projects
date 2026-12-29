@@ -15,7 +15,7 @@ const defaultChrome = {
 }[process.platform];
 const extension = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(join(tmpdir(), 'applymate-chrome-'));
-const fixtures = new Map(await Promise.all(['field-catalog.html','section-map.html', 'generic-fields.html', 'section-tree.html', 'action-signals.html', 'tencent-campus.html', 'first-scan.html','discovery.html', 'competitions.html', 'campus.html', 'dynamic.html', 'form.html', 'empty.html', 'wrapped-form.html'].map(async (name) => [
+const fixtures = new Map(await Promise.all(['choices-and-dropdowns.html','kuaishou-real.html','dropdowns.html','component-probes.html','smart-scan.html','field-catalog.html','section-map.html', 'generic-fields.html', 'section-tree.html', 'action-signals.html', 'tencent-campus.html', 'first-scan.html','discovery.html', 'competitions.html', 'campus.html', 'dynamic.html', 'form.html', 'empty.html', 'wrapped-form.html'].map(async (name) => [
   `/${name}`, await readFile(new URL(name, import.meta.url)),
 ])));
 const server = createServer((req, res) => {
@@ -65,8 +65,8 @@ function cdp(method, params, sessionId) {
   });
 }
 
-async function wait(check, description) {
-  const deadline = Date.now() + 8000;
+async function wait(check, description, timeout=8000) {
+  const deadline = Date.now() + timeout;
   do {
     const result = await check();
     if (result) return result;
@@ -136,12 +136,26 @@ async function run() {
 
   const harness={navigate:path=>page('Page.navigate',{url:origin+path}), web:expr=>evaluate(page,expr),
     ui:expr=>evaluate(panel,expr), press:selector=>click(panel,selector), text, wait, pass};
+  if (process.argv.includes('--snapshot-only') || process.argv.includes('--smart-only') || !process.argv.some(s=>s.endsWith('-only'))) {
+    const {verifySnapshots}=await import('./snapshot-flow.mjs')
+    await verifySnapshots(harness)
+    if (process.argv.includes('--snapshot-only')) return
+  }
+  const {verifyMenus}=await import('./dropdowns.mjs')
+  if (process.argv.includes('--menus-only')) return verifyMenus(harness)
+  if (process.argv.includes('--smart-only')) {
+    await verifyMenus(harness)
+    const { verifySmartScan } = await import('./discovery-flow.mjs');
+    return verifySmartScan(harness);
+  }
   if (!process.argv.includes('--fields-only')) {
     const { verifySectionMap } = await import('./section-map-flow.mjs');
     await verifySectionMap(harness);
   }
   if (process.argv.includes('--map-only')) return;
   const { verifyFieldCatalog } = await import('./field-catalog-flow.mjs');
+  const { verifyComponentProbes } = await import('./component-probes.mjs');
+  await verifyComponentProbes(harness);
   await verifyFieldCatalog(harness);
   if (process.argv.includes('--fields-only')) return;
   await page('Page.navigate',{url:form});
@@ -151,7 +165,7 @@ async function run() {
   const { root } = await page('DOM.getDocument');
   const { nodeId } = await page('DOM.querySelector', { nodeId: root.nodeId, selector: '#resume' });
   await page('DOM.setFileInputFiles', { nodeId, files: [testFile] });
-  await click(panel, '#scan-only');
+  await click(panel, '#scan');
   await wait(async () => await text('#status') === '识别完成', '侧边栏完成识别');
   assert.equal(await text('#job'), '前端开发工程师');
   assert.equal(await text('#company'), '青屿科技');
@@ -168,21 +182,15 @@ async function run() {
   assert.match(await text('#fields details[open]'), /识别依据关联标签/);
   pass('点击识别，中文字段和统计正确；可展开查看来源、分组及识别详情');
 
-  await evaluate(panel, `(() => {
-    const original = navigator.clipboard.writeText.bind(navigator.clipboard);
-    navigator.clipboard.writeText = (value) => { globalThis.copiedForTest = value; return original(value); };
-  })()`);
-  async function copiedResult() {
-    await click(panel, '#copy');
-    await wait(async () => await text('#feedback') === '已复制识别结果。', '点击复制后真实 Clipboard API 成功');
-    const payload = await evaluate(panel, 'globalThis.copiedForTest');
+  async function readResult() {
+    const payload = await evaluate(panel, 'JSON.stringify({...lastResult,page_map:pageMap})');
     assert.doesNotMatch(payload, /PRIVATE|private-example|01012345678|"(?:checked|selected|value|files|path)":/i);
     return JSON.parse(payload);
   }
-  const {page_map: map, ...result} = await copiedResult();
-  assert.equal(map.mode,'read_only');
+  const {page_map: map, ...result} = await readResult();
+  assert.equal(map.mode,'smart');
   assert.deepEqual(result,await evaluate(panel,'lastResult'));
-  pass('点击复制写入系统剪贴板，输出可以解析为 JSON');
+  pass('智能扫描栏目地图留在侧栏，原始扫描不含填写值');
   if (bridge) await bridge.verify({ text, typeText:text=>page('Input.insertText',{text}), web: expr => evaluate(page,expr), panelEval: expr => evaluate(panel,expr), clickPanel: async (selector) => {await page('Page.bringToFront');await wait(()=>evaluate(page,`document.visibilityState==='visible'`),'网页位于前台');await click(panel, selector)}, result });
   const field = (name) => result.fields.find((item) => item.name === name);
   const options = (name) => field(name).options.map((item) => item.label);
@@ -238,10 +246,10 @@ async function run() {
 
   await evaluate(page, 'document.querySelector("details summary").click(); document.querySelector("#department").click()');
   assert.equal(await text('#total'), '16');
-  assert.equal(await text('#scan'), '重新识别');
-  await click(panel, '#scan-only');
+  assert.equal(await text('#scan'), '智能识别栏目和字段');
+  await click(panel, '#scan');
   await wait(async () => await text('#total') === '17', '重新识别后新增一个字段');
-  const updated = await copiedResult();
+  const updated = await readResult();
   assert.equal(updated.fields.find((item) => item.name === 'extra').label, '补充说明');
   assert.equal(updated.fields.filter((item) => item.type === 'listbox').length, 0);
   assert.deepEqual(updated.summary, { total: 17, required: 6, optional: 11, unidentified: 1 });
@@ -249,8 +257,8 @@ async function run() {
 
   await page('Page.navigate', { url: `${origin}/empty.html` });
   await wait(async () => await text('#status') === '等待识别', '导航清空上一页结果');
-  assert.equal(await evaluate(panel, 'document.querySelector("#copy").disabled'), true);
-  await click(panel, '#scan-only');
+  assert.equal(await evaluate(panel, 'lastResult === null && pageMap === null'), true);
+  await click(panel, '#scan');
   await wait(async () => await text('#status') === '未发现字段', '出现空状态');
   assert.equal(await text('#total'), '0');
   assert.equal(await text('#job'), '无法识别');
@@ -263,15 +271,15 @@ async function run() {
   assert.equal(await inputName('company-name','腾讯'),false);
   assert.equal(await inputName('job-name','  '),false);
   assert.equal(await inputName('job-name','产品经理'),true);
-  const amended=await copiedResult();
+  const amended=await readResult();
   assert.equal(amended.page.company,'腾讯');assert.equal(amended.page.job_title,'产品经理');
   pass('缺名时限制发送，读取本地联想词库，补全公司和岗位后更新识别结果');
 
   await page('Page.navigate', { url: `${origin}/wrapped-form.html` });
   await wait(async () => await text('#status') === '等待识别', '包装式表单已切换');
-  await click(panel, '#scan-only');
+  await click(panel, '#scan');
   await wait(async () => await text('#status') === '识别完成', '包装式表单识别完成');
-  const wrapped = await copiedResult();
+  const wrapped = await readResult();
   assert.deepEqual(wrapped.summary, { total: 6, required: 3, optional: 3, unidentified: 0 });
   assert.deepEqual(wrapped.fields.map((item) => [item.label, item.type, item.group]), [
     ['请上传您的简历', 'file', '附件简历'], ['姓名', 'text', '基本信息'], ['电话区号', 'combobox', '基本信息'],
@@ -287,12 +295,14 @@ async function run() {
   assert.equal(phone.native_type, 'text');
   assert.equal(email.native_type, 'text');
   assert.match(wrapped.warnings.join(' '), /教育经历.*展开后/);
-  assert.equal(countryCode.options.length, 0);
+  assert.deepEqual(countryCode.options.map(o=>o.label),['示例地区 A','示例地区 B'])
+  assert.match(wrapped.warnings.join(' '),/未能安全收起/)
+  assert.match(await text('#fields'),/示例地区 A示例地区 B/)
   await evaluate(page, 'document.querySelector(\'[role="combobox"]\').click()');
   await wait(() => evaluate(page, 'document.querySelectorAll("#country-options [role=option]").length === 2'), '测试页已展开地区选项');
-  await click(panel, '#scan-only');
+  await click(panel, '#scan');
   await wait(async () => await text('#status') === '识别完成', '重新识别展开的地区选项');
-  const expanded = await copiedResult();
+  const expanded = await readResult();
   assert.deepEqual(expanded.fields.find((item) => item.type === 'combobox').options.map((item) => item.label), ['示例地区 A', '示例地区 B']);
   assert.equal(expanded.fields.filter((item) => item.type === 'listbox').length, 0);
   pass('快手同类结构：包装标签、必填标记、电话区号、代理上传及展开后的下拉选项');
@@ -304,9 +314,9 @@ async function run() {
     '<div><div>验证码</div><div><div><input placeholder="请输入"></div></div></div></section>' +
     '<section><h3>项目经历</h3><table><thead><tr><th>项目名称</th><th>项目角色</th></tr></thead><tbody><tr><td><input></td><td><input></td></tr></tbody></table></section>' +
     '<div><input placeholder="请输入"></div><input id="fullName" placeholder="请输入"><input autocomplete="email"></form>'`);
-  await click(panel, '#scan-only');
+  await click(panel, '#scan');
   await wait(async()=>await text('#total')==='9','重新扫描嵌套表单');
-  const nested=await copiedResult();
+  const nested=await readResult();
   assert.deepEqual(nested.fields.map(f=>f.label),['学校','专业','开始时间','结束时间','项目名称','项目角色',null,'姓名','邮箱']);
   assert.deepEqual(nested.fields.slice(0,6).map(f=>f.group),['教育经历','教育经历','教育经历','教育经历','项目经历','项目经历']);
   assert.equal(nested.fields[0].required,true);
@@ -317,18 +327,18 @@ async function run() {
     '<div class="sectionTitle"><span>项目经历</span><button type="button">+</button></div><div><label>项目名称<input></label>' +
     '<div class="semi-datepicker-range-input"><div><input readonly></div><div><input readonly></div></div>' +
     '<label>描述<textarea></textarea></label></div><h3>其他信息</h3><div><input><input></div></form>'`);
-  await click(panel, '#scan-only');
+  await click(panel, '#scan');
   await wait(async()=>await text('#total')==='8','分组和无标签日期区间');
-  const ranges=await copiedResult();
+  const ranges=await readResult();
   assert.deepEqual(ranges.fields.map(f=>f.group),['工作经历','工作经历','项目经历','项目经历','项目经历','项目经历',null,null]);
   assert.deepEqual(ranges.fields.map(f=>f.label),['公司名称','描述','项目名称','开始时间','结束时间','描述',null,null]);
   pass('兄弟标题就近分组；日期区间识别起止，普通成对输入框不猜测');
 
   await page('Page.navigate', {url: `${origin}/campus.html`});
   await wait(async()=>await text('#status')==='等待识别','切换到校招页面');
-  await click(panel,'#scan-only');
+  await harness.ui('scan().then(()=>true)')
   await wait(async()=>await text('#status')==='识别完成','校招表单结构');
-  const campus=await copiedResult();
+  const campus=await readResult();
   const dates=campus.fields.filter(f=>/^(开始|结束)时间$/.test(f.label));
   console.log('校招结构',campus.summary, '起止时间',dates.length, '分组', [...new Set(campus.fields.map(f=>f.group))]);
   assert.equal(campus.summary.total,64);
@@ -372,6 +382,7 @@ async function run() {
   await evaluate(page, `(()=>{
     document.body.innerHTML='<form><div><div><span>工作经历</span><span>请填写</span></div><div><label>项目名称<input></label><label>项目角色<input></label><label>描述<textarea></textarea></label></div></div><div><label>语言</label><button type="button" aria-controls="list" role="combobox">请选择</button></div></form>';
     const picker=document.querySelector('[role=combobox]');
+    picker.onkeydown=e=>{if(e.key==='Escape')document.getElementById('list')?.remove()};
     picker.onclick=()=>{
       const list=document.createElement('div');list.id='list';list.setAttribute('role','listbox');
       list.style.cssText='height:48px;overflow-y:auto';document.body.append(list);
@@ -380,24 +391,25 @@ async function run() {
       list.firstElementChild.onclick=()=>{picker.textContent=list.firstElementChild.textContent;list.remove()};
     };
   })()`);
-  await click(panel,'#scan-only');
+  await click(panel,'#scan');
   await wait(async()=>await text('#total')==='4','有冲突标题及虚拟下拉框');
-  const virtual=await copiedResult();
+  const virtual=await readResult();
   assert.ok(virtual.fields.slice(0,3).every(f=>f.group==='项目经历 1'));
   await evaluate(panel,`fillPanel.apply({items:[{field_key:'field_004',lines:['英语'],source:'测试'}],expires_at:Date.now()/1000+60}).then(()=>true)`);
   assert.equal(await evaluate(page,`document.querySelector('[role=combobox]').textContent`),'英语');
   assert.match(await text('#fill-status'),/已填写 1 项/);
   pass('项目内容纠正错误标题；滚动专属虚拟列表并核验选择结果');
 
-  const { verifyDiscovery } = await import('./discovery-flow.mjs');
-  await verifyDiscovery({navigate: path=>page('Page.navigate',{url:origin+path}), web:expr=>evaluate(page,expr),
-    ui:expr=>evaluate(panel,expr), press:selector=>click(panel,selector), text, wait, copiedResult, pass});
+  const { verifyReadOnlyDiscovery, verifySmartScan } = await import('./discovery-flow.mjs');
+  await verifyReadOnlyDiscovery(harness);
+  await verifyMenus(harness);
+  await verifySmartScan(harness);
   await page('Page.navigate', { url: 'chrome://version/' });
   await wait(async () => await text('#status') === '等待识别', '切换到受保护页面');
   await click(panel, '#scan');
   await wait(async () => /尚未授权|不允许/.test(await text('#feedback')), '受保护页面提示无权限');
-  assert.equal(await evaluate(panel, 'document.querySelector("#copy").disabled'), true);
-  pass('Chrome 内部页面不可识别时提示打开普通网页，并禁用复制');
+  assert.equal(await evaluate(panel, 'lastResult === null && pageMap === null'), true);
+  pass('Chrome 内部页面不可识别时提示打开普通网页，并清空旧结果');
   if (bridge) {
     await cdp('Browser.close');
     await exit;

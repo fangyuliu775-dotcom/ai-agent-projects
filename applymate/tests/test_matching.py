@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 import chrome_bridge
 import matching.jd as jd
+import matching.knowledge_sync as knowledge_sync
 import matching.workflow as workflow
 from api import app, bridge_state
 from bridge_protocol import ScanMessage
@@ -46,9 +47,14 @@ def profile():
 
 @pytest.fixture
 def local(tmp_path, monkeypatch):
+    import matching.agent as matching_agent
+    from config import ModelConfigurationError
     monkeypatch.setenv('APPLYMATE_BRIDGE_TOKEN', TOKEN)
     monkeypatch.setattr(chrome_bridge, 'classify_fields', lambda fields: None)
+    monkeypatch.setattr(matching_agent, 'call_matching_agent_model', lambda payload: (_ for _ in ()).throw(ModelConfigurationError('offline test')))
     monkeypatch.setattr(workflow, 'call_qwen', lambda fields: {f.field_key: 'unknown' for f in fields})
+    monkeypatch.setattr(knowledge_sync, 'call_recall_model', lambda payload: knowledge_sync.RecallResponse())
+    monkeypatch.setattr(knowledge_sync, 'call_consolidate_model', lambda payload: knowledge_sync.ConsolidateResponse())
     path = tmp_path / 'test.sqlite3'
     store = ResumeStore(path)
     bridge_state.clear()
@@ -87,7 +93,7 @@ def test_matching_classifies_with_evidence_and_reverse_coverage(local, monkeypat
                             field(9, '签署法律声明'), field(10, '是否有残障'), field(11, 'Visa sponsorship', 'radio', options=['Yes', 'No']),
                             field(12, 'Tertiary campus of attendance'), field(13, 'X85'), field(14, 'Resume file', 'file')])
     assert report['screening']['unknown'] == report['screening']['duplicates'] == 1
-    assert report['counts'] == {'matched': 4, 'confirm': 1, 'missing': 2, 'application': 1, 'manual': 4}
+    assert report['counts'] == {'matched': 4, 'confirm': 1, 'missing': 2, 'application': 1, 'manual': 2}
     by_key = {f['field_key']: f for f in report['fields']}
     assert by_key['field_001']['evidence'][0] == {'value': 'University A', 'path': 'education[0].school', 'source': 'resume', 'resume_version_id': 1, 'other': None}
     assert by_key['field_006']['suggestion'] is None
@@ -95,7 +101,8 @@ def test_matching_classifies_with_evidence_and_reverse_coverage(local, monkeypat
     assert by_key['field_012']['status'] == 'matched' and report['engine'] == 'ai'
     assert by_key['field_012']['suggestion'] == 'University A'
     assert by_key['field_007']['options'] == ['北京', '其他']
-    assert by_key['field_010']['evidence'] == by_key['field_011']['evidence'] == []
+    assert not {'field_009','field_010'} & by_key.keys()
+    assert by_key['field_011']['evidence'] == []
     coverage = {item['path']: item for item in report['coverage']}
     assert set(coverage['education[0].school']['covered_by']) == {'field_001', 'field_003', 'field_012'}
     assert not coverage['projects[0].name']['covered_by'] and coverage['awards[0].name']['keep_in_attachment']
@@ -175,10 +182,10 @@ def test_simple_dates_and_same_evidence_match_without_inventing_a_day(local):
     report = start(client, [field(1, '毕业时间', 'month'), field(2, '毕业年份', 'number'),
                             field(3, '预计毕业日期', 'date'), field(4, '姓名', group='紧急联系人'),
                             field(5, '学校'), field(6, '为什么申请这个岗位？')])
-    assert [f['suggestion'] for f in report['fields']] == ['2027-06', '2027', None, None, 'University A', None]
+    assert [f['suggestion'] for f in report['fields']] == ['2027-06', '2027', None, 'University A', None]
     assert report['progress']['total'] == 0
     assert report['fields'][2]['status'] == 'confirm'  # website needs a day, resume already has the month
-    assert report['fields'][3]['status'] == 'manual'
+    assert 'field_004' not in {f['field_key'] for f in report['fields']}
 
 
 def test_jd_evidence_history_and_invalid_output(local, monkeypatch):
@@ -390,7 +397,9 @@ def test_automatic_copy_missing_sections_long_answer_and_privacy(local):
     url = ROOT + '/sessions/' + report['session_id']
     for i, body in enumerate([{'value': '负责分析。' * 250 + '负责复核'}, {'value': ['SQL', '其他'], 'other': 'C++、SQL'},
                               {'value': 'ConfidentialSalary'}, {'value': '暂无'}], 1):
-        assert client.put(url + f'/answers/field_{i:03}', headers=HEAD, json=body).status_code == 200
+        response = client.put(url + f'/answers/field_{i:03}', headers=HEAD, json=body)
+        assert response.status_code == (404 if i == 3 else 200)
+    assert '期望薪资' not in str(report)
     client.post(url + '/skip/field_005', headers=HEAD)
     result = client.post(url + '/layout', headers=HEAD, json={'format': 'auto', 'automatic': True}).json()
     text = pdf_copy(result)
@@ -657,6 +666,7 @@ def test_fill_repeated_sections_and_separate_duties(local):
 
 def test_fill_education_catalog_and_detached_dates(local):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['education'] = [dict(resume['education'][0], major='示范学院 地理信息科学', degree='本科', start_date='2020.9'),
@@ -678,6 +688,7 @@ def test_fill_education_catalog_and_detached_dates(local):
 
 def test_ambiguous_catalog_never_guesses(local):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['education'][0].update(major='国土空间规划', degree='硕士')
@@ -690,6 +701,7 @@ def test_ambiguous_catalog_never_guesses(local):
 
 def test_flat_major_menu_and_ambiguous_options(local):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['education'][0].update(major='软件工程', degree='本科')
@@ -703,6 +715,7 @@ def test_flat_major_menu_and_ambiguous_options(local):
 
 def test_dynamic_row_classification_is_scoped_to_exact_scan(local, monkeypatch):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['projects'] = [dict(resume['projects'][0], name=f'测试项目{i}', role=f'角色{i}') for i in (1, 2)]
@@ -721,6 +734,7 @@ def test_dynamic_row_classification_is_scoped_to_exact_scan(local, monkeypatch):
 
 def test_campus_legacy_scan_keeps_project_and_work_separate(local):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['experience'] = [dict(company='测试单位', position='实习生', start_date=None,
@@ -743,6 +757,7 @@ def test_campus_legacy_scan_keeps_project_and_work_separate(local):
 
 def test_campus_unsafe_meanings_and_dates(local, monkeypatch):
     from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
     client, store = local
     resume = profile()
     resume['projects'][0].update(start_date='2025-06', end_date='2025-01')
@@ -759,7 +774,8 @@ def test_campus_unsafe_meanings_and_dates(local, monkeypatch):
     monkeypatch.setattr(workflow, 'call_qwen', fake)
     report = start(client, fields)
     assert any(f.field_key == 'field_005' and '同段字段' in f.group for f in context)
-    assert [f['status'] for f in report['fields']] == ['matched','confirm','confirm'] + ['manual']*4
+    assert [f['status'] for f in report['fields']] == ['matched','confirm','confirm'] + ['manual']*3
+    assert '证件号码' not in str(report)
     plan = prepare_plan(bridge_state.get_latest(), PrepareFill(request_id='fake-scan', session_id=report['session_id']), store)
     assert [item.field_key for item in plan.items] == ['field_001']
 
@@ -837,3 +853,336 @@ def test_retrieved_hints_reach_qwen_without_any_candidate_data(monkeypatch):
     assert 'PRIVATE_IGNORE' not in data and 'locator' not in data
     hints = json.loads(data)['fields'][0]['参考字段']
     assert hints[0]['标准键'] == 'contest_name' and len(hints) <= 3
+
+
+def test_track_a_web_only_autofill_and_explicit_master_sync(local):
+    from matching.autofill import PrepareFill, prepare_plan
+    from matching.composition import compose
+    client, store = local
+    base = profile()
+    saved = client.put('/api/resume/profile', json=base).json()
+    assert saved['version_id'] == 1
+    fields = [
+        field(1, '姓名'),
+        field(2, '电话'),
+        field(3, '意向城市', 'select', options=['北京', '上海', '深圳']),
+        field(4, '是否接受调剂', 'checkbox', options=['是']),
+        field(5, '期望工作性质', 'radio', options=['全职', '实习']),
+    ]
+    report = start(client, fields)
+    url = f"{ROOT}/sessions/{report['session_id']}"
+    # Website-only field with sync_to_master=True routes cleanly into Application Knowledge Base (NOT Master Resume profile!)
+    res_city = client.put(f'{url}/answers/field_003', headers=HEAD, json={
+        'value': '上海', 'save_for_future': True, 'sync_to_master': True, 'include_in_copy': False,
+    })
+    assert res_city.status_code == 200
+    assert res_city.json()['synced_master_version'] is None
+    assert client.get('/api/resume/profile').json()['version_id'] == 1
+    assert any(s['key'] == 'location_preference' and s['value'] == '上海' for s in client.get(f'{ROOT}/supplements', headers=HEAD).json())
+    assert client.put(f'{url}/answers/field_004', headers=HEAD, json={
+        'value': ['是'], 'save_for_future': True, 'include_in_copy': False,
+    }).status_code == 200
+    assert client.put(f'{url}/answers/field_005', headers=HEAD, json={
+        'value': '实习', 'save_for_future': True, 'include_in_copy': False,
+    }).status_code == 200
+    # Missing basic resume fact with explicit sync_to_master=True creates new master version v2, while include_in_copy=False keeps copy untouched
+    synced = client.put(f'{url}/answers/field_002', headers=HEAD, json={
+        'value': '13800138000', 'save_for_future': False, 'sync_to_master': True, 'include_in_copy': False,
+    })
+    assert synced.status_code == 200
+    assert synced.json()['synced_master_version'] == 2
+    master_now = client.get('/api/resume/profile').json()
+    assert master_now['version_id'] == 2 and master_now['profile']['personal_info']['phone'] == '13800138000'
+
+    # Tailored copy must NOT have website-only fields or include_in_copy=False answers injected
+    from matching.store import MatchStore
+    full_report = MatchStore(store).report(report['session_id'])
+    revised, placements = compose(full_report, store.get_version(1).profile)
+    assert placements == [] and revised.personal_info.phone is None
+
+    # Chrome autofill plan MUST include ALL 5 fields (resume match + user-confirmed web-only answers!)
+    plan = prepare_plan(bridge_state.get_latest(), PrepareFill(request_id='fake-scan', session_id=report['session_id']), store)
+    by_key = {item.field_key: item.lines for item in plan.items}
+    assert by_key == {
+        'field_001': ['测试候选人'],
+        'field_002': ['13800138000'],
+        'field_003': ['上海'],
+        'field_004': ['是'],
+        'field_005': ['实习'],
+    }
+
+
+def test_cross_section_internship_binding_after_recent_company(local):
+    client, _ = local
+    resume = profile()
+    resume['experience'] = [{
+        'company': '星河科技', 'position': 'AI 产品经理实习生',
+        'start_date': '2025-03', 'end_date': '2025-09',
+        'description': ['负责需求拆解与推进'],
+    }]
+    assert client.put('/api/resume/profile', json=resume).status_code == 200
+    fields = [
+        field(1, '最近公司', group='基本信息'),
+        field(2, '工作开始时间', 'month', group='工作经历'),
+        field(3, '工作结束时间', 'month', group='工作经历'),
+        field(4, '公司名称', group='工作经历'),
+        field(5, '职位名称', group='工作经历'),
+        field(6, '工作职责', 'textarea', group='工作经历'),
+        field(7, '实习开始时间', 'month', group='实习经历'),
+        field(8, '实习结束时间', 'month', group='实习经历'),
+        field(9, '公司名称', group='实习经历'),
+        field(10, '职位名称', group='实习经历'),
+        field(11, '工作职责', 'textarea', group='实习经历'),
+    ]
+    report = start(client, fields)
+    intern_fields = {f['field_key']: f for f in report['fields'] if f['field_key'] in {'field_007', 'field_008', 'field_009', 'field_010', 'field_011'}}
+    assert all(f['status'] == 'matched' for f in intern_fields.values()), intern_fields
+    assert intern_fields['field_009']['suggestion'] == '星河科技'
+    assert intern_fields['field_010']['suggestion'] == 'AI 产品经理实习生'
+    assert intern_fields['field_011']['suggestion'] == '负责需求拆解与推进'
+
+
+def test_track_b_jd_scoring_grounded_rewrites_and_in_place_replacement(local, monkeypatch):
+    import base64
+    import pymupdf
+    from matching.autofill import PrepareFill, prepare_plan
+    from matching.schemas import JDItem
+    client, store = local
+    resume = profile()
+    resume['projects'] = [{
+        'name': '智能表单助手', 'role': '产品实习生', 'start_date': '2025-01', 'end_date': '2025-06',
+        'description': ['参与页面字段识别和跨端对接，整理了需求文档并推进上线'],
+        'technologies': ['Python'],
+    }]
+    saved = client.put('/api/resume/profile', json=resume).json()
+    report = start(client, [
+        field(1, '项目名称', group='项目经历'),
+        field(2, '项目描述', 'textarea', group='项目经历'),
+        field(3, '意向城市', 'select', options=['北京', '上海']),
+    ])
+    url = f"{ROOT}/sessions/{report['session_id']}"
+    # Save a Track A answer first, then attach JD in-place (Track A answer must survive!)
+    assert client.put(f'{url}/answers/field_003', headers=HEAD, json={
+        'value': '北京', 'save_for_future': False, 'include_in_copy': False,
+    }).status_code == 200
+
+    jd_text = '负责 AI 产品需求拆解、跨团队推进与数据驱动迭代，熟悉 Python。'
+    monkeypatch.setattr(jd, 'call_jd_model', lambda text, facts: jd.JDAnalysis(
+        score=78,
+        dimensions=[
+            jd.JDDimension(name='硬性条件', score=85, summary='学历与基础背景匹配'),
+            jd.JDDimension(name='核心技能', score=80, summary='具备 Python 与产品文档能力'),
+        ],
+        strengths=['具备 AI 产品跨端落地经验'],
+        items=[
+            JDItem(requirement='熟悉 Python', status='matched', path='skills', quote='Python', suggestion=''),
+            JDItem(requirement='数据驱动迭代', status='missing', path='', quote='', suggestion='如有指标复盘经历可补充'),
+        ],
+        rewrites=[
+            # Valid grounded rewrite (zero new numbers, has missing_data_hint!)
+            jd.JDRewrite(
+                id='rw_1', target_path='projects[0].description', section_label='项目经历', entry_title='智能表单助手',
+                original='参与页面字段识别和跨端对接，整理了需求文档并推进上线',
+                suggested='围绕页面字段识别场景梳理 PRD 需求文档，协同研发完成跨端联调并推动功能上线交付',
+                keywords=['需求拆解', '跨团队推进'],
+                rationale='重塑为场景目标-文档输出-跨端交付结构',
+                missing_data_hint='可补充上线周期或识别准确率提升幅度',
+            ),
+            # Hallucinated new number ("30%") -> MUST be rejected by numeric whitelist!
+            jd.JDRewrite(
+                id='rw_2', target_path='projects[0].description', section_label='项目经历', entry_title='智能表单助手',
+                original='参与页面字段识别和跨端对接，整理了需求文档并推进上线',
+                suggested='协同跨端推进页面识别上线，识别效率提升30%',
+                keywords=['数据驱动'],
+                rationale='编造数字必须被拦',
+            ),
+        ],
+    ))
+    attached = client.post(f'{url}/jd', headers=HEAD, json={'jd_text': jd_text})
+    assert attached.status_code == 200, attached.text
+    jd_data = attached.json()['jd']
+    assert jd_data['score'] == 78
+    assert len(jd_data['dimensions']) == 2
+    assert len(jd_data['rewrites']) == 1  # rw_2 with invented 30% was dropped!
+    assert jd_data['rewrites'][0]['id'] == 'rw_1'
+    assert jd_data['rewrites'][0]['missing_data_hint'] == '可补充上线周期或识别准确率提升幅度'
+    # Verify Track A answer survived attach_jd
+    assert next(f for f in attached.json()['fields'] if f['field_key'] == 'field_003')['answer'] == '北京'
+
+    # User edits rewrite with their own verified number and accepts!
+    final_bullet = '围绕页面字段识别场景输出 PRD，协同研发完成跨端联调并于 2 周内推动上线'
+    accepted = client.put(f'{url}/rewrites/rw_1', headers=HEAD, json={
+        'status': 'accepted', 'edited_text': final_bullet,
+    })
+    assert accepted.status_code == 200
+    assert accepted.json()['jd']['rewrites'][0]['status'] == 'accepted'
+
+    # Tailored PDF copy replaces original bullet IN-PLACE, master resume remains untouched!
+    pdf_res = client.post(f'{url}/layout', headers=HEAD, json={'format': 'auto', 'automatic': True}).json()
+    with pymupdf.open(stream=base64.b64decode(pdf_res['file']), filetype='pdf') as doc:
+        pdf_text = ''.join(doc[0].get_text().split())
+    assert '围绕页面字段识别场景输出PRD' in pdf_text
+    assert '整理了需求文档' not in pdf_text
+    assert client.get('/api/resume/profile').json() == saved
+
+    # Autofill plan ALSO receives the accepted rewritten project description + Track A city!
+    plan = prepare_plan(bridge_state.get_latest(), PrepareFill(request_id='fake-scan', session_id=report['session_id']), store)
+    by_key = {item.field_key: item.lines for item in plan.items}
+    assert by_key['field_002'] == [final_bullet]
+    assert by_key['field_003'] == ['北京']
+
+
+def test_batch_update_ai_consolidation_and_cross_site_semantic_recall(local, monkeypatch):
+    from matching.autofill import PrepareFill, prepare_plan
+    client, store = local
+    base = profile()
+    base['awards'] = [{'name': '蓝桥杯全国软件大赛一等奖', 'issuer': None, 'date': None, 'description': None}]
+    assert client.put('/api/resume/profile', json=base).status_code == 200
+
+    # Site 1: batch update multiple missing fields at once -> AI deduplicates 竞赛获奖 into existing awards[0] + saves web preference
+    report1 = start(client, [
+        field(1, '电话'),
+        field(2, '意向城市', 'select', options=['北京', '上海']),
+        field(3, '竞赛获奖说明', 'textarea', group='其他'),
+        field(4, '竞赛获奖年份', 'text', group='其他'),
+    ])
+    # Mark field_003/004 as missing via AI classification mock on Site 1? Let's use fields that are missing directly:
+    monkeypatch.setattr(knowledge_sync, 'call_consolidate_model', lambda payload: knowledge_sync.ConsolidateResponse(
+        decisions=[
+            knowledge_sync.ConsolidateItem(
+                field_key='field_003', action='merge_resume', section='awards', leaf='description',
+                row_index=0, note='合并至获奖经历',
+            ),
+        ]
+    ))
+    # Use a clean Site 1 with missing fields (`电话`, `意向城市`, `个人优势补充` as application)
+    report1 = start(client, [
+        field(1, '电话'),
+        field(2, '意向城市', 'select', options=['北京', '上海']),
+        field(3, '为什么最能体现你的竞赛获奖实力', 'textarea'),
+    ])
+    url1 = f"{ROOT}/sessions/{report1['session_id']}"
+    batch_res = client.put(f'{url1}/answers/batch', headers=HEAD, json={
+        'items': [
+            {'field_key': 'field_001', 'value': '13911112222', 'save_for_future': False, 'sync_to_master': True, 'include_in_copy': False},
+            {'field_key': 'field_002', 'value': '上海', 'save_for_future': True, 'sync_to_master': True, 'include_in_copy': False},
+            {'field_key': 'field_003', 'value': '蓝桥杯全国软件大赛一等奖获算法组第一', 'save_for_future': False, 'sync_to_master': True, 'include_in_copy': False},
+        ],
+    })
+    assert batch_res.status_code == 200, batch_res.text
+    body1 = batch_res.json()
+    assert body1['synced_master_version'] == 2
+    assert '主简历 v2' in (body1['sync_summary'] or '') and '网申资料库' in (body1['sync_summary'] or '')
+    master_v2 = client.get('/api/resume/profile').json()['profile']
+    assert master_v2['personal_info']['phone'] == '13911112222'
+    # Merged into existing awards[0] WITHOUT creating a duplicate second award!
+    assert len(master_v2['awards']) == 1
+    assert '算法组第一' in (master_v2['awards'][0]['description'] or '')
+
+    # Manage Application Knowledge Base directly (MyResume CRUD)
+    created = client.post(f'{ROOT}/supplements', headers=HEAD, json={'label': '最快到岗时间', 'value': '一周内到岗', 'reusable': True})
+    assert created.status_code == 201
+    supp_key = created.json()['key']
+    updated = client.put(f'{ROOT}/supplements/{supp_key}', headers=HEAD, json={'label': '最快到岗时间', 'value': '两周内到岗', 'reusable': True})
+    assert updated.status_code == 200 and updated.json()['value'] == '两周内到岗'
+
+    # Site 2: different wording ("竞赛经历名称", "期望工作地点" with "上海市" option, "入职时间") -> AI recalls automatically!
+    def mock_recall(payload):
+        unresolved = {f['label']: f['field_key'] for f in payload['unresolved_fields']}
+        matches = []
+        if '竞赛经历名称' in unresolved:
+            matches.append(knowledge_sync.RecallMatch(
+                field_key=unresolved['竞赛经历名称'], source_id='resume:awards[0].name',
+                matched_value='蓝桥杯全国软件大赛一等奖', confidence=0.95, reason='竞赛与获奖经历等价',
+            ))
+        if '期望工作地点' in unresolved:
+            matches.append(knowledge_sync.RecallMatch(
+                field_key=unresolved['期望工作地点'], source_id='supp:location_preference',
+                matched_value='上海市', confidence=0.92, reason='复用网申资料库意向城市',
+            ))
+        return knowledge_sync.RecallResponse(matches=matches)
+
+    monkeypatch.setattr(knowledge_sync, 'call_recall_model', mock_recall)
+    report2 = start(client, [
+        field(1, '竞赛经历名称', group='竞赛获奖'),
+        field(2, '期望工作地点', 'select', options=['北京市', '上海市', '深圳市']),
+    ])
+    f2 = {f['field_key']: f for f in report2['fields']}
+    assert f2['field_001']['status'] == 'matched' and f2['field_001']['suggestion'] == '蓝桥杯全国软件大赛一等奖'
+    assert f2['field_002']['status'] == 'matched' and f2['field_002']['suggestion'] == '上海市'
+    # Both AI-recalled fields immediately flow into Chrome autofill!
+    plan2 = prepare_plan(bridge_state.get_latest(), PrepareFill(request_id='fake-scan', session_id=report2['session_id']), store)
+    assert {i.field_key: i.lines for i in plan2.items} == {
+        'field_001': ['蓝桥杯全国软件大赛一等奖'],
+        'field_002': ['上海市'],
+    }
+    # Clean delete supplement check
+    assert client.delete(f'{ROOT}/supplements/{supp_key}', headers=HEAD).status_code == 204
+
+
+def test_kuaishou_date_placeholder_duties_skills_and_overwrite_sync(local):
+    client, store = local
+    resume = profile()
+    resume['personal_info']['location'] = '深圳'
+    resume['experience'] = [{
+        'company': '示例科技', 'position': '产品实习生',
+        'start_date': '2026年11月', 'end_date': '至今',
+        'description': ['参与示例平台的流程设计', '落地效果：测试任务耗时缩短'],
+    }]
+    resume['projects'] = [{
+        'name': 'ApplyMate', 'role': '产品负责人',
+        'start_date': '2023年9月', 'end_date': '2024年10月',
+        'description': ['项目背景：求职填表低效', '核心任务：独立设计并推进整页理解方案落地'],
+        'technologies': ['Python'],
+    }]
+    resume['education'][0]['start_date'] = '2025.09'
+    resume['skills'] = ['Python', 'SQL', 'Axure']
+    assert client.put('/api/resume/profile', json=resume).status_code == 200
+
+    f_work_start = {**field(1, '开始时间', 'text', group='工作经历'), 'placeholder': '请选择开始日期'}
+    f_work_res = field(2, '工作业绩', 'textarea', group='工作经历')
+    f_proj_start = {**field(3, '开始时间', 'text', group='项目经历'), 'placeholder': '请选择日期'}
+    f_proj_end = {**field(4, '结束时间', 'text', group='项目经历'), 'placeholder': '请选择结束日期'}
+    f_proj_duties = field(5, '项目职责', 'textarea', group='项目经历')
+    f_edu_start = {**field(6, '开始时间', 'text', group='教育经历'), 'placeholder': '请选择入学日期'}
+    f_loc = field(7, '当前所处地', 'combobox')
+    f_langs = field(8, '开发语言', 'checkbox', options=['Python', 'Java', 'C++'])
+    f_wechat = field(9, '微信号', 'text')
+    report = start(client, [f_work_start, f_work_res, f_proj_start, f_proj_end, f_proj_duties, f_edu_start, f_loc, f_langs, f_wechat])
+    by_key = {f['field_key']: f for f in report['fields']}
+
+    # All 4 Chinese-placeholder dates + duties + results + location + skills subset MUST match cleanly!
+    assert by_key['field_001']['status'] == 'matched' and by_key['field_001']['suggestion'] == '2026-11'
+    assert by_key['field_002']['status'] == 'matched' and '落地效果' in by_key['field_002']['suggestion']
+    assert by_key['field_003']['status'] == 'matched' and by_key['field_003']['suggestion'] == '2023-09'
+    assert by_key['field_004']['status'] == 'matched' and by_key['field_004']['suggestion'] == '2024-10'
+    assert by_key['field_005']['status'] == 'matched' and '核心任务' in by_key['field_005']['suggestion']
+    assert by_key['field_006']['status'] == 'matched' and by_key['field_006']['suggestion'] == '2025-09'
+    assert by_key['field_007']['status'] == 'matched' and by_key['field_007']['suggestion'] == '深圳'
+    assert by_key['field_008']['status'] == 'matched' and by_key['field_008']['suggestion'] == ['Python']
+    assert by_key['field_009']['status'] == 'missing'
+
+    # Saving 微信号 with sync_to_master=True persists to Application Knowledge Base & auto-matches on next site!
+    url = f"{ROOT}/sessions/{report['session_id']}"
+    assert client.put(f'{url}/answers/field_009', headers=HEAD, json={
+        'value': 'wx_applymate_demo', 'save_for_future': True, 'sync_to_master': True, 'include_in_copy': False,
+    }).status_code == 200
+    # Two distinct custom supplements must NOT overwrite each other on key='unknown'!
+    c1 = client.post(f'{ROOT}/supplements', headers=HEAD, json={'label': '户籍地', 'value': '广东深圳', 'reusable': True})
+    c2 = client.post(f'{ROOT}/supplements', headers=HEAD, json={'label': '政治面貌', 'value': '群众', 'reusable': True})
+    assert c1.status_code == 201 and c2.status_code == 201 and c1.json()['key'] != c2.json()['key']
+
+    # Next website asking for 微信号 & 户籍地 automatically matches from Knowledge Base!
+    report2 = start(client, [field(1, '微信号', 'text'), field(2, '户籍地', 'text')])
+    b2 = {f['field_key']: f for f in report2['fields']}
+    assert b2['field_001']['status'] == 'matched' and b2['field_001']['suggestion'] == 'wx_applymate_demo'
+    assert b2['field_002']['status'] == 'matched' and b2['field_002']['suggestion'] == '广东深圳'
+
+    # Explicit overwrite sync into Master Resume when updating an existing field (e.g. date with day precision!)
+    report3 = start(client, [field(1, '预计毕业日期', 'date')])
+    url3 = f"{ROOT}/sessions/{report3['session_id']}"
+    updated = client.put(f'{url3}/answers/field_001', headers=HEAD, json={
+        'value': '2027-06-30', 'save_for_future': False, 'sync_to_master': True, 'include_in_copy': False,
+    })
+    assert updated.status_code == 200 and updated.json()['synced_master_version'] == 2
+    assert client.get('/api/resume/profile').json()['profile']['education'][0]['end_date'] == '2027-06-30'

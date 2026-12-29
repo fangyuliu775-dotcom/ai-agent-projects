@@ -75,6 +75,29 @@ def json_data(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
+def replace_directory(source: Path, target: Path):
+    """Replace an installed directory cleanly even when it contains symlinks."""
+    staged = Path(tempfile.mkdtemp(prefix=f".{target.name}.new.", dir=target.parent))
+    backup = target.parent / f".{target.name}.old.{secrets.token_hex(4)}"
+    try:
+        shutil.copytree(source, staged, symlinks=True, dirs_exist_ok=True)
+        moved_old = False
+        if target.exists() or target.is_symlink():
+            target.rename(backup)
+            moved_old = True
+        try:
+            staged.rename(target)
+        except BaseException:
+            if moved_old and backup.exists():
+                backup.rename(target)
+            raise
+        if moved_old:
+            shutil.rmtree(backup, ignore_errors=True)
+    finally:
+        if staged.exists():
+            shutil.rmtree(staged, ignore_errors=True)
+
+
 def install(extension_id, executable, env_path, port):
     folder, manifest = locations()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -82,7 +105,7 @@ def install(extension_id, executable, env_path, port):
     destination = folder / filename
     data = executable.read_bytes()
     if (executable.parent / "_internal").is_dir():
-        shutil.copytree(executable.parent / "_internal", folder / "_internal", symlinks=True, dirs_exist_ok=True)
+        replace_directory(executable.parent / "_internal", folder / "_internal")
     token = token_from_env(env_path)
     atomic(destination, data, 0o700)
     atomic(folder / "host_config.json", json_data({"extension_id": extension_id, "token": token, "backend_port": port}), 0o600)

@@ -3,86 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ApplyMate 侧边栏</title>
+  <title>ApplyMate</title>
   <link rel="stylesheet" href="panel.css">
+  <script src="v3/field-policy.js" defer></script>
   <script src="panel.js" defer></script>
+  <script src="v2/client.js" defer></script>
   <script src="task.js" defer></script>
+  <script src="v3/experience.js" defer></script>
   <script src="fill.js" defer></script>
   <script src="bridge-client.js" defer></script>
 </head>
 <body>
   <header class="top">
-    <div class="brand"><img src="icons/48.png" width="40" height="40" alt=""><div><h1>ApplyMate</h1><p id="domain">当前标签页</p></div></div>
-    <span class="badge" id="status" data-tone="idle" role="status">等待识别</span>
+    <div class="brand">
+      <img src="icons/48.png" width="32" height="32" alt="">
+      <div><h1>ApplyMate</h1><p id="domain">当前标签页</p></div>
+    </div>
+    <span class="pill" id="status" data-tone="idle" role="status">待识别</span>
   </header>
+
   <main>
-    <section class="card" id="task" hidden>
-      <strong id="progress" role="status"></strong>
-      <div class="actions"><button id="pause" type="button">暂停</button><button id="cancel" type="button">取消</button></div>
+    <section class="card task-card" id="task" hidden>
+      <div class="task-head">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <strong id="progress" role="status"></strong>
+      </div>
+      <div class="task-actions">
+        <button id="pause" type="button">暂停</button>
+        <button id="cancel" type="button">取消</button>
+      </div>
     </section>
-    <section id="fill-card" class="card" hidden>
-      <h2>填写官网简历</h2>
-      <p id="fill-target"></p>
-      <p id="fill-help">在桌面端点击「发送到插件填写」后，一键填入简历内容。只补充空白项，保留已有内容。经历对应不明确时会提示核对。</p>
-      <button id="fill-pull" class="primary" type="button">一键填写</button>
-      <p id="fill-status" class="feedback" role="status" hidden></p>
-      <div id="report" hidden></div>
-      <button id="rescan" type="button" hidden>重新识别变化的表单</button>
-      <button id="fill-undo" type="button" hidden>撤销填写</button>
-    </section>
-    <section class="card" aria-labelledby="bridge-heading">
-      <h2 id="bridge-heading">桌面连接 <span class="badge" id="bridge-state" data-tone="idle" role="status">正在连接</span></h2>
-      <p id="bridge-detail" class="empty">正在检查本地服务…</p>
-      <div id="identity" hidden>
-        <label>公司名称<input id="company-name" maxlength="300" list="companies" required autocomplete="off" placeholder="输入一个字查找公司"></label>
+
+    <section class="card" aria-label="识别与同步">
+      <button id="scan" class="primary full" type="button">AI 识别当前网页</button>
+
+      <div id="scan-metrics" class="metrics" hidden>
+        <div class="metric"><span class="metric-val" id="total">0</span><span class="metric-key">已识别字段</span></div>
+        <div class="metric"><span class="metric-val" id="required">0</span><span class="metric-key">必填项</span></div>
+        <div class="metric" id="expanded-wrap" hidden><span class="metric-val" id="expanded">0</span><span class="metric-key">已展开空栏</span></div>
+      </div>
+
+      <ul id="warnings" class="warnings" hidden></ul>
+      <p id="feedback" class="feedback" role="status" hidden></p>
+
+      <div class="divider"></div>
+
+      <div class="row-head">
+        <span class="row-title">桌面端</span>
+        <div class="row-right">
+          <span class="pill" id="bridge-state" data-tone="idle" role="status">连接中</span>
+          <button id="bridge-retry" class="ghost-btn" type="button">重连</button>
+        </div>
+      </div>
+      <p id="bridge-detail" class="feedback" hidden></p>
+
+      <div id="identity" class="identity" hidden>
+        <label class="field">
+          <span>公司名称</span>
+          <input id="company-name" maxlength="300" list="companies" required autocomplete="off" placeholder="填写公司名称">
+        </label>
         <datalist id="companies"></datalist>
-        <label>岗位名称<input id="job-name" maxlength="300" list="titles" required autocomplete="off" placeholder="输入一个字查找岗位"></label>
+        <label class="field">
+          <span>岗位名称</span>
+          <input id="job-name" maxlength="300" list="titles" required autocomplete="off" placeholder="填写岗位名称">
+        </label>
         <datalist id="titles"></datalist>
-        <p id="identity-hint" role="status">请补全公司和岗位名称后发送。</p>
       </div>
-      <div class="actions">
-        <button id="bridge-send" type="button" disabled>发送到桌面端</button>
-        <button id="bridge-retry" type="button">重新连接</button>
-      </div>
+
+      <button id="bridge-send" class="secondary full send-btn" type="button" disabled>发送到桌面端</button>
       <p id="bridge-feedback" class="feedback" role="status" hidden></p>
     </section>
-    <section class="intro card" aria-labelledby="scan-heading">
-      <h2 id="scan-heading">招聘表单识别</h2>
-      <p>先只读扫描栏目和已有字段，不操作网页。使用「识别当前页面」或「重新识别」会展开栏目，可能新增空白记录。</p>
-      <div class="actions">
-        <button id="scan-only" class="primary" type="button">只读扫描栏目和字段</button>
-        <button id="copy" type="button" disabled>复制识别结果 JSON</button>
+
+    <section id="fill-card" class="card fill-card" hidden>
+      <div class="row-head">
+        <span class="row-title">一键填写</span>
+        <span id="fill-target" class="fill-target"></span>
       </div>
-      <div class="actions"><button type="button" id="scan">识别当前页面</button>
-        <button type="button" id="scan-resume">按主简历补齐经历栏</button></div>
-      <p id="feedback" class="feedback" role="status" hidden></p>
-      <div id="manual" hidden><label for="json">可在下方手动复制：</label><textarea id="json" rows="6" readonly spellcheck="false"></textarea></div>
+      <button id="fill-pull" class="primary full" type="button">一键填写</button>
+      <p id="fill-status" class="feedback" role="status" hidden></p>
+      <div id="file-reminders" class="file-reminders" hidden></div>
+      <div id="report" class="fill-report" hidden></div>
+      <button id="fill-undo" class="secondary full" type="button" hidden>撤销填写</button>
     </section>
-    <section class="card" aria-labelledby="page-heading">
-      <h2 id="page-heading">页面信息</h2>
-      <dl class="info">
-        <div><dt>网站</dt><dd id="site">等待识别</dd></div>
-        <div><dt>页面标题</dt><dd id="title">等待识别</dd></div>
-        <div><dt>岗位</dt><dd id="job">等待识别</dd></div>
-        <div><dt>公司</dt><dd id="company">等待识别</dd></div>
-      </dl>
-    </section>
-    <section class="card" aria-labelledby="fields-heading">
-      <h2 id="fields-heading">识别字段</h2>
-      <dl class="stats">
-        <div><dt>字段总数</dt><dd id="total">—</dd></div>
-        <div><dt>必填字段</dt><dd id="required">—</dd></div>
-        <div><dt>选填字段</dt><dd id="optional">—</dd></div>
-        <div><dt>未识别名称</dt><dd id="unidentified">—</dd></div>
-      </dl>
-      <p id="coverage" hidden></p>
-      <button id="pending-only" hidden type="button" aria-pressed="false"></button>
-      <ul id="warnings" class="warnings" hidden></ul>
-      <p id="empty" class="empty">打开招聘表单后开始识别。</p>
-      <button id="review-only" type="button" hidden aria-pressed="false">只看待核对</button>
-      <div id="fields"></div>
+
+    <section id="fields-card" class="card fields-card" hidden aria-label="已识别栏目与字段">
+      <div class="row-head">
+        <span class="row-title">栏目与字段</span>
+        <span id="section-count" class="count-tag"></span>
+      </div>
+      <button id="review-only" class="secondary full compact-btn" type="button" hidden aria-pressed="false">只看待核对</button>
+      <div id="fields" class="field-groups"></div>
     </section>
   </main>
-  <footer>展开条件表单后可以重新识别。跨域内嵌页面、封闭的组件和部分非标准控件可能无法识别。</footer>
 </body>
 </html>

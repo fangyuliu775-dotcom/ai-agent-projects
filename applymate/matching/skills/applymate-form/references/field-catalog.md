@@ -1,10 +1,6 @@
 # 阶段 02 · 栏目内字段目录验收
 
-先在 Chrome `chrome://extensions` 重新加载 ApplyMate 0.13.0，打开本地页面后点击「只读扫描栏目和字段」。本阶段不点击添加、展开、上传、选择或填写；不会读取真实答案、文件名或文件路径。
-
-如果页面未启动：`python3 ~/.codex/skills/applymate-form/scripts/serve.py --port 8767`。无需登录、启动桌面端或导入简历。
-
-自动测试：`python3 ~/.codex/skills/applymate-form/scripts/check.py --fields-only`。
+以下零操作用例针对内部静态解析器。运行 `python3 ~/.codex/skills/applymate-form/scripts/check.py --fields-only` 复核。通用组件测试页应有 25 项，其中教育经历包含 12 个下拉控件。0.17.0 侧栏的智能识别每次都会主动探索，请按[动态验收单](acceptance.md)核对按钮行为。
 
 | 用例 | 页面 | 通过标准 |
 |---|---|---|
@@ -19,8 +15,8 @@
 | 02-09 | 项目经历 | 两段项目各有项目名称、开始时间、结束时间；项目介绍标为富文本。页面合计 3 组日期，不跨行配对。 |
 | 02-10 | 其他信息 | 技能标签是多选下拉；另两个无标签输入框保留为未识别字段。密码、验证码与隐藏值均不出现。 |
 | 02-11 | [京东结构](http://127.0.0.1:8767/section-map.html) | 12 栏、4 个字段，简历附件栏仅有一个上传入口，未打开文件选择器。 |
-| 02-12 | [通用栏目重识别页](http://127.0.0.1:8767/generic-fields.html) | 点击「重新识别」后，栏目内未命中词典的自定义字段仍归入「项目经历」，不落入其他字段。 |
+| 02-12 | [通用栏目重识别页](http://127.0.0.1:8767/generic-fields.html) | 再次点击「智能识别栏目和字段」（保持探索关闭）后，栏目内未命中词典的自定义字段仍归入「项目经历」，不落入其他字段。 |
 
-复制 JSON 时检查：`page_map.mode=read_only`、`field_catalog` 与当前字段数量一致；`instances[].field_keys` 与目录中的 `field_id` 对应，复合字段共用 `compound.id`，以 `compound.role` 区分位置。目录还可能包含 `semantic_key`、`semantic_label`、`semantic_confidence` 和 `semantic_source`，它们只表示字段语义理解结果，不是答案。`component`、`knowledge_base` 和 `context` 表示本地页面理解，`unresolved` 表示等待桌面端 AI fallback；匹配层会把页面键标准化为简历字段标准键。目录不含 `value`、`checked`、`selected`、文件名、文件路径或用户答案。
+自动测试在侧栏内存中检查 `page_map.mode=read_only`、`field_catalog` 与当前字段数量一致；`instances[].field_keys` 与目录中的 `field_id` 对应，复合字段共用 `compound.id`，以 `compound.role` 区分位置。目录还可能包含 `semantic_key`、`semantic_label`、`semantic_confidence` 和 `semantic_source`，它们只表示字段语义理解结果，不是答案。`component`、`knowledge_base` 和 `context` 表示本地页面理解，`unresolved` 表示等待桌面端 AI fallback；匹配层会把页面键标准化为简历字段标准键。目录不含 `value`、`checked`、`selected`、文件名、文件路径或用户答案。
 
 反馈格式：`编号 / 网站域名 / 栏目 / 字段 / 预期 / 实际 / 是否读取到答案或触发操作`。不要发送简历正文、真实答案、附件或带参数的个人网址。

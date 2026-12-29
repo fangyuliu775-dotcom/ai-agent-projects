@@ -53,14 +53,15 @@
   margin-bottom: 0;
 }
 .coach-hero {
-  border: 1px solid #e1def8;
-  border-radius: 18px;
-  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 26px;
   display: flex;
-  gap: 28px;
+  gap: 24px;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(115deg, #fff, #efedff);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 .coach-hero h2 {
   font-size: 27px;
@@ -152,9 +153,9 @@
   text-align: left;
 }
 .coach-list button[aria-pressed='true'] {
-  border-color: #b6acf3;
-  background: #f0eeff;
-  color: #4431a9;
+  border-color: var(--border-strong);
+  background: #f1f5f9;
+  color: var(--ink);
 }
 .coach-list button span {
   display: -webkit-box;

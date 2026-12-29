@@ -11,6 +11,7 @@ AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=
 Value = str | list[str]
 ObjectId = Annotated[str, StringConstraints(pattern=r'^[a-f0-9]{32}$')]
 FieldKey = Annotated[str, StringConstraints(pattern=r'^field_[0-9]{3,6}$')]
+RewriteId = Annotated[str, StringConstraints(pattern=r'^rw_[0-9]{1,4}$')]
 
 
 class Input(BaseModel):
@@ -23,6 +24,10 @@ class Start(Input):
     jd_only: bool = False
 
 
+class AttachJD(Input):
+    jd_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12000)]
+
+
 class JDItem(Input):
     requirement: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     status: Literal['matched', 'partial', 'missing']
@@ -32,8 +37,37 @@ class JDItem(Input):
     question: Annotated[str, StringConstraints(strip_whitespace=True, max_length=350)] = ''
 
 
+class JDDimension(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    score: int = Field(ge=0, le=100)
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ''
+
+
+class JDRewrite(Input):
+    id: RewriteId = 'rw_1'
+    target_path: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    section_label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ''
+    entry_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ''
+    original: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
+    suggested: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
+    keywords: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]] = Field(default_factory=list, max_length=8)
+    rationale: Annotated[str, StringConstraints(strip_whitespace=True, max_length=240)] = ''
+    missing_data_hint: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ''
+    status: Literal['pending', 'accepted', 'ignored'] = 'pending'
+    edited_text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1200)] | None = None
+
+
+class RewriteDecision(Input):
+    status: Literal['pending', 'accepted', 'ignored']
+    edited_text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)] | None = None
+
+
 class JDAnalysis(Input):
     items: list[JDItem] = Field(min_length=1, max_length=40)
+    score: int | None = Field(default=None, ge=0, le=100)
+    dimensions: list[JDDimension] = Field(default_factory=list, max_length=6)
+    strengths: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = Field(default_factory=list, max_length=8)
+    rewrites: list[JDRewrite] = Field(default_factory=list, max_length=15)
 
 
 class JDConversation(JDItem):
@@ -48,6 +82,10 @@ class JDReply(Input):
 class JDReport(Input):
     items: list[JDConversation] = Field(min_length=1, max_length=40)
     text: str
+    score: int | None = Field(default=None, ge=0, le=100)
+    dimensions: list[JDDimension] = Field(default_factory=list, max_length=6)
+    strengths: list[str] = Field(default_factory=list, max_length=8)
+    rewrites: list[JDRewrite] = Field(default_factory=list, max_length=15)
 
 
 class ImageText(Input):
@@ -58,6 +96,23 @@ class Submit(Input):
     value: AnswerText | Annotated[list[AnswerText], Field(min_length=1, max_length=250)]
     other: AnswerText | None = None
     save_for_future: bool = False
+    sync_to_master: bool = False
+    include_in_copy: bool = True
+
+
+class BatchAnswerItem(Submit):
+    field_key: FieldKey
+
+
+class BatchSubmit(Input):
+    items: list[BatchAnswerItem] = Field(min_length=1, max_length=100)
+
+
+class SupplementUpsert(Input):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    value: AnswerText | Annotated[list[AnswerText], Field(min_length=1, max_length=250)]
+    other: AnswerText | None = None
+    reusable: bool = True
 
 
 class Evidence(BaseModel):
@@ -84,6 +139,8 @@ class FieldResult(BaseModel):
     kind: str
     required: bool
     options: list[str]
+    multiple: bool = False
+    collection_status: str = "unknown"
     status: MatchStatus
     confidence: float = Field(ge=0, le=1)
     reason: str
@@ -100,6 +157,8 @@ class FieldResult(BaseModel):
     other: str | None = None
     resolution: Literal['pending', 'answered', 'skipped'] = 'pending'
     saved_for_future: bool = False
+    include_in_copy: bool = True
+    synced_to_master: bool = False
 
 
 class ResumeCoverage(BaseModel):
@@ -149,6 +208,8 @@ class Report(SessionInfo):
     engine: Literal['ai', 'local']
     progress: Progress
     jd: JDReport | None = None
+    synced_master_version: int | None = None
+    sync_summary: str | None = None
 
 
 class Supplement(BaseModel):

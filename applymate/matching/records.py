@@ -134,7 +134,11 @@ def bind_records(fields: list[ScanField], keys: dict[str, str], profile: dict, u
             specific = hint(f, table, rows)
             key = keys[f.field_key]
             leaf = STANDARDS[key].resume_path.split('.')[-1]
-            duplicate = (leaf == identity and (title_first or key in seen) and bool(seen)) or (
+            same_group = bool(
+                blocks and f.group and blocks[-1][-1][0].group
+                and normalized(f.group) == normalized(blocks[-1][-1][0].group)
+            )
+            duplicate = (leaf == identity and (key in seen or (title_first and not same_group)) and bool(seen)) or (
                 key in seen and normalized(f.label) == seen[key])
             switched = (table == 'experience' and blocks and f.group and blocks[-1][-1][0].group and
                         bool(re.search(r'实习|internship', normalized(f.group))) !=

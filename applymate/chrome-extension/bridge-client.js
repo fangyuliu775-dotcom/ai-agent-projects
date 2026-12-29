@@ -15,6 +15,16 @@
   let pending;
   let sentId;
   let sectionQuery;
+  function sendPart() {
+    const { bytes, index, count, id } = pending;
+    const part = bytes.subarray(index * 294912, (index + 1) * 294912);
+    let binary = '';
+    for (let pos = 0; pos < part.length; pos += 8192) {
+      binary += String.fromCharCode(...part.subarray(pos, pos + 8192));
+    }
+    port.postMessage({ type: 'scan_chunk', request_id: id, index, count, data: btoa(binary) });
+    say('正在发送选项 ' + (index + 1) + ' / ' + count);
+  }
   function settleCounts(counts=null) {
     if(!sectionQuery) return;
     clearTimeout(sectionQuery.timer);
@@ -45,7 +55,9 @@
   function display(label, description, tone = 'idle') {
     state.textContent = label;
     state.dataset.tone = tone;
-    detail.textContent = description;
+    detail.hidden = !description || tone === 'success';
+    detail.textContent = tone === 'success' ? '' : description;
+    detail.dataset.tone = tone;
     updateButton();
   }
 
@@ -85,7 +97,7 @@
     disconnect();
     finish('连接已重置，请重新发送。', 'error');
     say();
-    display('正在连接', '正在检查本地服务…');
+    display('连接中', '');
     let channel;
     try {
       channel = chrome.runtime.connectNative(host);
@@ -111,8 +123,11 @@
       } else if (message.type === 'bridge_status') {
         ready = message.connected === true && message.backend_available === true;
         if (!ready) invalidate();
-        display(ready ? '已连接' : message.code === 'BACKEND_UNAVAILABLE' ? '桌面服务未启动' : '连接异常',
-          ready ? '本地服务已连接。识别后可手动发送到桌面端。' : message.message, ready ? 'success' : 'error');
+        display(ready ? '已连接' : message.code === 'BACKEND_UNAVAILABLE' ? '未启动' : '连接异常',
+          ready ? '' : message.message, ready ? 'success' : 'error');
+      } else if (message.type === 'scan_chunk_ack' && pending?.bytes && message.request_id === pending.id) {
+        if (message.index !== pending.index || ++pending.index >= pending.count) return finish('分批确认不一致，请重发。', 'error');
+        try { sendPart(); } catch { finish('分批发送中断，请重新发送。', 'error'); }
       } else if (message.type === 'scan_ack' && message.request_id === pending?.id && message.success === true) {
         sentId = pending.id;
         fillPanel.reset(true);
@@ -156,15 +171,22 @@
     if (!ready || !port || !identityReady() || pending) return;
     invalidate();
     const id = crypto.randomUUID();
-    const data = { type: 'scan_result', request_id: id, payload: lastResult };
-    if (new TextEncoder().encode(JSON.stringify(data)).byteLength > maximumBytes) {
-      say('识别结果超过 512 KiB，无法发送。', 'error');
+    const data = { type: 'scan_result', request_id: id, payload: scanForDesktop() };
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    if (bytes.length > 8 * 1024 * 1024) {
+      say('结果超过 8 MiB，请分栏目识别。未发送不完整数据。', 'error');
       return;
     }
-    pending = { id, timer: setTimeout(() => finish('发送未确认，请先到桌面端刷新查看。', 'error'), 6000) };
+    pending = { id, timer: setTimeout(() => finish('发送未确认，请先到桌面端刷新查看。', 'error'), 30000) };
     say('正在发送…');
     updateButton();
-    try { port.postMessage(data); } catch { finish('通信已断开，请重新连接。', 'error'); }
+    try {
+      if (bytes.length <= maximumBytes) port.postMessage(data);
+      else {
+        Object.assign(pending, { bytes, index: 0, count: Math.ceil(bytes.length / 294912) });
+        sendPart();
+      }
+    } catch { finish('通信已断开，请重新连接。', 'error'); }
   });
   pull.onclick = () => {
     if (!ready || !port || !sentId || pending || !lastResult) return;

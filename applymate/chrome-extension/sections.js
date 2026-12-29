@@ -108,8 +108,6 @@
   }
   let moduleRoots = new Map()
   function action(el) {
-    const campus = el.closest('.send_list > li.send_box')
-    if (campus && !globalThis.applyMateCampusAdd(el, moduleRoots.get(campus))) return
     if (
       !visible(el) ||
       el.closest(
@@ -167,10 +165,11 @@
       if (!m) return
       add = true
       if (!m[1] || /^(?:经历|记录)$/.test(m[1])) continue
-      const section = campus && m[1] === '学历' ? 'education' : kind(m[1])
+      const section = m[1] === '学历' ? 'education' : kind(m[1])
       if (!section || (named && section !== named)) return
       named = section
     }
+    if (!expand && (!globalThis.applyMateEntrances.safe(el) || el.matches('[aria-controls]'))) return
     if ((expand && add) || (!expand && named === 'personal')) return
     if (
       !add &&
@@ -233,8 +232,6 @@
   const dialog = (roots) =>
     roots.some((r) => [...r.querySelectorAll('[role=dialog],dialog[open]')].some(visible))
   const sectionSelector = 'section,fieldset,.resume-form-group,.form-section,[data-section],details'
-  // Some campus sites render a pointer-styled text link without button semantics.
-  // Limit this fallback to a recognized competition module outside any record or field.
   function actionCandidates(scope) {
     const candidates = new Set(scope.querySelectorAll(buttons))
     // Keep resume-driven exploration in lockstep with the general discovery
@@ -243,16 +240,6 @@
     const entrances = globalThis.applyMateEntrances
     if (entrances?.evidence) {
       for (const el of entrances.evidence(scope, visible).keys()) candidates.add(el)
-    }
-    for (const [box, title] of moduleRoots) {
-      if (title !== '竞赛' || box.getRootNode() !== scope) continue
-      for (const el of box.querySelectorAll('span,div')) {
-        if (el.childElementCount || el.closest(`${buttons},${rowSelector},[role],a,label,article,li,textarea,[contenteditable]`)) continue
-        if (!/^(?:[＋+]|[＋+]?\s*(?:添加|新增|增加)(?:一项|一条|一段)?(?:竞赛|竞赛经历|比赛经历|赛事)?)$/.test(el.textContent.trim())) continue
-        if (el.ownerDocument.defaultView.getComputedStyle(el).cursor !== 'pointer') continue
-        if (el.parentElement.closest('[class*=delete i],[class*=upload i],[class*=remove i],[aria-label],[title]')) continue
-        candidates.add(el)
-      }
     }
     return candidates
   }
@@ -384,12 +371,6 @@
       observer.disconnect()
     }
   }
-  globalThis.applyMateDiscoveryTools = { change, buttons, rowSelector, titleSelector, dialog,
-    candidates(scope, modules) {
-      moduleRoots = modules
-      return actionCandidates(scope)
-    },
-    action, sectionLabel }
   let steps = 0,
     scrolled = false
   const started = Date.now()

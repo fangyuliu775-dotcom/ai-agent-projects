@@ -23,18 +23,21 @@ const operation = (() => {
     command(task, 'stop').catch(() => {})
     active = null
     $('task').hidden = true
-    $('scan-resume').disabled = $('scan').disabled = $('scan-only').disabled = scanning
+    if ($('scan-resume')) $('scan-resume').disabled = scanning
+    if ($('scan')) $('scan').disabled = scanning
     $('company-name').disabled = $('job-name').disabled = false
     document.dispatchEvent(new Event('applymate-task'))
   }
   async function start(target, label) {
     if (active) throw Error()
-    const task = { id: crypto.randomUUID(), target, paused: false, cancelled: false }
+    const task = { id: crypto.randomUUID(), target, paused: false, cancelled: false, seq: 0 }
     active = task
     $('task').hidden = false
     $('progress').textContent = label
     $('pause').textContent = '暂停'
-    $('scan-resume').disabled = $('scan').disabled = $('scan-only').disabled = $('company-name').disabled = $('job-name').disabled = true
+    if ($('scan-resume')) $('scan-resume').disabled = true
+    if ($('scan')) $('scan').disabled = true
+    $('company-name').disabled = $('job-name').disabled = true
     document.dispatchEvent(new Event('applymate-task'))
     try {
       await inject(
@@ -58,8 +61,9 @@ const operation = (() => {
       )
       if (active !== task) throw Error()
       task.timer = setInterval(async () => {
+        const seq = task.seq
         const progress = await command(task, null).catch(() => null)
-        if (active === task && progress && !task.paused && !task.cancelled)
+        if (active === task && task.seq === seq && progress && !task.paused && !task.cancelled)
           $('progress').textContent = progress
       }, 250)
       return task
@@ -67,6 +71,19 @@ const operation = (() => {
       end(task)
       throw error
     }
+  }
+  function setProgress(task, label) {
+    if (!task || active !== task || task.cancelled) return
+    task.seq++
+    if (!task.paused) $('progress').textContent = label
+    inject(
+      task.target,
+      (id, text) => {
+        if (globalThis.applyMateTask?.id === id) globalThis.applyMateTask.progress = text
+      },
+      task.id,
+      label,
+    ).catch(() => {})
   }
   $('pause').onclick = () => {
     if (!active || active.cancelled) return
@@ -82,7 +99,7 @@ const operation = (() => {
     command(active, 'stop').catch(() => {})
   }
   window.addEventListener('pagehide', () => end(active))
-  return { start, end, clear: () => end(active), busy: () => !!active }
+  return { start, end, setProgress, clear: () => end(active), busy: () => !!active }
 })()
 
 globalThis.applyMateClear = operation.clear

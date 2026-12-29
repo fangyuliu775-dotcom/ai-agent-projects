@@ -139,7 +139,8 @@
         box.closest(forbidden)
       )
         continue
-      if (!box.querySelector(`${controls},button,[role=button]`)) continue
+      const addSel = globalThis.applyMateAdapters?.addButtonSelector
+      if (!box.querySelector(`${controls},button,[role=button]${addSel ? ',' + addSel : ''}`)) continue
       let title = first
       for (let depth = 0; title && depth < 5; depth++, title = title.firstElementChild) {
         if (title.closest(forbidden)) break
@@ -304,18 +305,6 @@
       }
     }
     return { modules, labels, organize, campus }
-  }
-  // A plus alone is not evidence of an experience action in this layout.
-  // Share this guard with the independent resume-driven add pass.
-  globalThis.applyMateCampusAdd = (el, title) => {
-    if (!el.matches('button[type=button][id=add_btn]') || !el.closest('.send_content') ||
-        el.closest('.hide_box,.input_box,.urlBox,.applicant-department,.el-upload,[data-autosave]:not([data-autosave=false]),[data-auto-save]:not([data-auto-save=false])') ||
-        el.matches('[data-action],[data-command],[onclick],[aria-controls],[aria-expanded]') ||
-        el.querySelector('[class*=delete],[class*=remove],[class*=upload]')) return false
-    const expected = {教育经历:'添加学历',实习经历:'添加实习经历',项目经历:'添加项目经历',
-      游戏经历:'添加游戏经历',获奖经历:'添加获奖信息'}[title]
-    return !!expected && el.textContent.trim() === expected &&
-      [el.title,el.getAttribute('aria-label')].every(t => !t || t.trim() === expected)
   }
   globalThis.applyMateModuleName = text => dictionary.find(([, re]) => re.test(text))?.[0]
   const sectionTypes = new Map([

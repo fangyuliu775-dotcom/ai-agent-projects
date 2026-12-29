@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>匿名组件验收</title>
+<style>body{max-width:660px;margin:auto;font:16px/1.7 system-ui}section>div{margin:12px 0;display:flex;gap:20px}section>div>span{width:160px}input,button,select,[tabindex],[role=combobox]{padding:4px 8px;border:1px solid #888}</style>
+<form>
+<section><h2>教育经历</h2>
+<div><span>学校类型</span><select aria-label="学校类型"><option>请选择</option></select></div>
+<div><span>学校所在省</span><input aria-label="学校所在省" readonly role="combobox" aria-expanded="false"></div>
+<div><span>学校所在市</span><input aria-label="学校所在市" readonly aria-controls="cities" aria-expanded="false" placeholder="请选择"><div id="cities" role="listbox" hidden></div></div>
+<div><span>学位</span><button aria-label="学位" type="button" aria-haspopup="listbox">请选择</button></div>
+<div><span>专业方向</span><button aria-label="专业方向" type="button" aria-controls="options" aria-expanded="false">请选择 ▾</button><div id="options" role="listbox" hidden></div></div>
+<div><span>学校名称</span><div aria-label="学校名称" class="custom-select" tabindex="0"><span>请选择 ▾</span></div><select hidden><option>请选择</option></select></div>
+<div><span>学历</span><div aria-label="学历" class="el-select"><input readonly placeholder="请选择"></div></div>
+<div><span>研究领域</span><div aria-label="研究领域" class="el-select"><input disabled placeholder="请选择"></div></div>
+<div><span>培养方式</span><input aria-label="培养方式" aria-autocomplete="list" placeholder="请搜索"></div>
+<div><span>毕业院系</span><div aria-label="毕业院系" role="combobox" aria-readonly="true" aria-expanded="false">请选择</div></div>
+<div><span>专业类别</span><div aria-label="专业类别" class="arco-cascader"><input readonly placeholder="请选择"></div></div>
+<div><span>院校性质</span><div aria-label="院校性质" role="combobox" aria-expanded="false">请选择</div></div>
+</section>
+<section><h2>实习经历</h2>
+<div><span>工作开始日期</span><div class="custom-calendar"><input readonly aria-label="工作开始日期"></div></div>
+<div><label for="due">离职月份</label><input id="due" readonly placeholder="YYYY-MM" required></div>
+<div><span>在职时间</span><div class="period"><input readonly placeholder="请选择开始日期"> 至 <input readonly placeholder="请选择结束日期"></div></div>
+<div><span>报到日期</span><button type="button" aria-label="报到日期" aria-haspopup="dialog" aria-controls="calendar">选择日期</button></div>
+<div id="calendar" role="dialog" hidden><div role="grid"></div></div>
+<div><span>签约日期</span><input type="date" aria-label="签约日期"></div>
+<div><span>办公地点</span><div class="random_9b" tabindex="0"><span>请选择</span><i class="chevron-down"></i></div></div>
+<div><label for="odd">参与形式</label><input id="odd" readonly aria-haspopup="dialog" aria-expanded="false"></div>
+<div><span>意向城市</span><div class="picker-shell"><input aria-autocomplete="list" aria-label="意向城市"><i class="caret-down"></i></div></div>
+</section>
+<section><h2>自定义表单</h2>
+<div><span>研究方向类别</span><div><span>请选择</span><i class="arrow-down"></i></div></div>
+<div><label>发证日期</label><div><span>请选择</span><i class="calendar"></i></div></div>
+<div><span>项目时间</span><div><input readonly><input readonly></div></div>
+<div><span>其他操作</span><button type="button"><i class="arrow-down"></i>展开说明</button></div>
+</section>
+<section><h2>更多资料</h2>
+<div><label>已锁定信息<input readonly value="PRIVATE_EXISTING"></label></div>
+<button type="button" aria-expanded="false" aria-controls="faq">展开说明</button><p id="faq" hidden>说明</p>
+<button type="submit">提交</button><button type="button" aria-haspopup="menu">操作菜单</button>
+<div class="selected-value" tabindex="0">PRIVATE_SELECTED</div>
+<div hidden><input aria-label="隐藏字段" readonly placeholder="请选择"></div>
+<div><span>密码</span><input type="password" aria-label="密码" aria-autocomplete="list"></div>
+<div><input readonly aria-label="验证码" placeholder="请选择"></div>
+</section></form>
+<nav><button type="button" aria-expanded="false" aria-controls="cities">切换城市</button></nav>
+<output id="hits">0</output>
+<script>for(const event of ['click','input','change','submit']) document.addEventListener(event,e=>{e.preventDefault();hits.value=+hits.value+1},true)</script>
+</html>

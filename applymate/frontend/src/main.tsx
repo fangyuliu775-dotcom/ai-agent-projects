@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { GraduationCap, BookOpen, BriefcaseBusiness, ArrowRight, ChevronRight, FileText, LayoutGrid, Layers3, ListChecks } from 'lucide-react'
+import { GraduationCap, BookOpen, BriefcaseBusiness, ArrowRight, ChevronRight, FileText, LayoutGrid, ListChecks } from 'lucide-react'
 import { ChromeBridge } from './ChromeBridge'
 import { MyResume } from './MyResume'
 import { ResumeMatch } from './ResumeMatch'
@@ -47,30 +47,37 @@ function App() {
 
   return <div className="shell">
     <aside className="sidebar">
-      <a className="brand" href="/" aria-label="ApplyMate 首页"><span className="brand-icon"><Layers3 size={23} /></span><span>ApplyMate</span></a>
+      <a className="brand" href="/" aria-label="ApplyMate 首页"><img className="brand-logo" src="/icon.png" width={30} height={30} alt="" /><span>ApplyMate</span></a>
       <nav aria-label="主导航" className="main-navigation">
-        <a href="/" aria-current={onResume || onMatch || jobs || interviews || coach ? undefined : 'page'}><LayoutGrid size={19} /> 工作台</a>
-        <a href="/my-resume" aria-current={onResume ? 'page' : undefined}><FileText size={19} /> 我的简历</a>
-        <a href="/resume-match" aria-current={onMatch ? 'page' : undefined}><ListChecks size={19} /> 简历匹配</a>
-        <a href="/applications" aria-current={jobs ? 'page' : undefined}><BriefcaseBusiness size={19} /> 投递管理</a>
-        <a href="/coach" aria-current={coach ? 'page' : undefined}><GraduationCap size={19} /> 面试教练</a>
-        <a href="/interviews" aria-current={interviews ? 'page' : undefined}><BookOpen size={19} /> 面试资料库</a>
+        <a href="/" aria-current={onResume || onMatch || jobs || interviews || coach ? undefined : 'page'}><LayoutGrid size={17} /> 工作台</a>
+        <a href="/my-resume" aria-current={onResume ? 'page' : undefined}><FileText size={17} /> 我的简历</a>
+        <a href="/resume-match" aria-current={onMatch ? 'page' : undefined}><ListChecks size={17} /> 简历匹配</a>
+        <a href="/applications" aria-current={jobs ? 'page' : undefined}><BriefcaseBusiness size={17} /> 投递管理</a>
+        <a href="/coach" aria-current={coach ? 'page' : undefined}><GraduationCap size={17} /> 面试教练</a>
+        <a href="/interviews" aria-current={interviews ? 'page' : undefined}><BookOpen size={17} /> 面试资料库</a>
       </nav>
     </aside>
     <div className="main-pane">
       <header className="topbar"><div className="topbar-inner">
-        {onResume || onMatch || jobs || interviews || coach ? <><a href="/">工作台</a><ChevronRight size={16} aria-hidden="true" /><span>{title}</span></> : <span>工作台</span>}
+        {onResume || onMatch || jobs || interviews || coach ? <><a href="/">工作台</a><ChevronRight size={15} aria-hidden="true" /><span>{title}</span></> : <span>工作台</span>}
         <span role="status" className={`connection ${connection}`}>
-          {connection === 'online' ? '后端已连接' : connection === 'offline' ? '后端未连接' : '正在检查后端…'}
+          {connection === 'online' ? '服务已连接' : connection === 'offline' ? '服务未连接' : '连接中'}
         </span>
       </div></header>
       {coach ? <Coach /> : jobs ? <Applications /> : interviews ? <Interviews /> : onResume ? <MyResume /> : onMatch ? <ResumeMatch /> : <main className="workspace">
-        <div className="page-heading"><div className="page-heading-text"><h1>工作台</h1></div></div>
-        <a className="dashboard-card" href="/my-resume">
-          <span className="dashboard-icon"><FileText size={26} /></span>
-          <div><h2>我的简历</h2><p>检查、编辑和管理你的主简历。</p></div>
-          <ArrowRight className="dashboard-arrow" size={22} />
-        </a>
+        <div className="page-heading"><h1>工作台</h1></div>
+        <div className="dashboard-grid">
+          <a className="dashboard-card" href="/my-resume">
+            <span className="dashboard-icon"><FileText size={20} /></span>
+            <h2>我的简历</h2>
+            <ArrowRight className="dashboard-arrow" size={18} />
+          </a>
+          <a className="dashboard-card" href="/resume-match">
+            <span className="dashboard-icon"><ListChecks size={20} /></span>
+            <h2>简历匹配</h2>
+            <ArrowRight className="dashboard-arrow" size={18} />
+          </a>
+        </div>
         <ChromeBridge />
       </main>}
     </div>

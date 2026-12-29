@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>匿名表单 · 空栏目探索</title>
+<style>body{max-width:700px;margin:auto;font:16px system-ui}section{padding:8px;border-bottom:1px solid #ddd}h2{display:inline;font-size:18px;margin-right:1em}button{padding:6px}label{display:block}</style>
+<p>点击「智能识别栏目和字段」。首次会出现新字段，重复扫描应保持不变。刷新可复位。</p>
+<form>
+<section><h2>已有记录</h2><label>姓名<input value="PRIVATE_EXISTING"></label><button type="button">添加</button></section>
+<section id="a"><h2>开放研究</h2><button type="button" id="arbitrary">新增一段开放研究</button></section>
+<section id="b"><h2>开放研究</h2><span role="button">＋ 添加</span></section>
+<section id="c"><h2>社区贡献</h2><button type="button" aria-controls="outside">Add</button></section>
+<section id="d"><h2>实践成果</h2><button type="button">添加</button></section>
+<section><h2>不可用字段</h2><label hidden>旧字段<input></label><button type="button">新增</button></section>
+<section><h2>无效控件</h2><button type="button" disabled>添加</button></section>
+<section><h2>折叠区域</h2><button aria-expanded="false" type="button">＋</button></section>
+<section><h2>附件证明</h2><button type="button">添加</button></section>
+<section><h2>培训说明</h2><p>添加后将自动保存</p><button type="button">新增</button></section>
+<section><h2>多个入口</h2><button type="button">新增</button><button type="button">添加</button></section>
+<section><h2>已有卡片</h2><article>已有经历</article><button type="button">添加</button></section>
+<section><h2>危险区域</h2><button type="submit">添加</button></section>
+<section><h2>不明按钮</h2><button type="button" aria-label="删除资料">＋</button></section>
+<section><h2>虚假按钮</h2><button type="button"><i data-action="upload"></i>添加</button></section>
+<section><h2>跳转链接</h2><a href="#other" role="button">添加</a></section>
+<section><h2>历史记录</h2><button type="button">编辑</button><button type="button">添加</button></section>
+<section><h2>目标不一致</h2><button type="button">添加其他经历</button></section>
+<section><h2>暂不可点</h2><button style="pointer-events:none" type="button">添加</button></section>
+<section id="silent"><h2>无响应记录</h2><button type="button">添加</button></section>
+</form><div id="outside"></div><div id="noise"></div>
+<script>
+window.eventsSeen=[]
+const form=document.querySelector('form')
+form.onsubmit=e=>{e.preventDefault();eventsSeen.push('submit')}
+form.onclick=e=>{
+ const b=e.target.closest('button,[role=button]')
+ if(!b)return
+ const box=b.closest('section'), id=box.id
+ eventsSeen.push(id||'unsafe')
+ if(id==='a'){
+   noise.innerHTML='<label>无关变化<input></label>'
+   setTimeout(()=>box.insertAdjacentHTML('beforeend','<label>实验代号<input></label>'),180)
+   setTimeout(()=>box.insertAdjacentHTML('beforeend','<label>工作摘要<textarea></textarea></label>'),320)
+ }
+ if(id==='b')box.insertAdjacentHTML('beforeend','<label>参考链接<input></label>')
+ if(id==='c')outside.innerHTML='<label>社区名称<input></label>'
+ if(id==='d')box.outerHTML='<section id="d"><h2>实践成果</h2><button type="button">添加</button><label>实践地点<input></label></section>'
+ if(id==='silent')box.outerHTML=box.outerHTML
+}
+</script></html>

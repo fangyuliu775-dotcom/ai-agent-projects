@@ -64,3 +64,4 @@ def enrich_payload(payload: ScanPayload) -> ScanPayload:
     # ScanPayload validates count agreement and preserves the original page,
     # warnings and locators.
     return payload.model_copy(update={"fields": enriched})
+

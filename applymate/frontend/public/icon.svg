@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131726"/>
+      <stop offset="52%" stop-color="#0B0F1A"/>
+      <stop offset="100%" stop-color="#1A1A3F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="28%" cy="16%" r="74%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#4F46E5" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bottomGlow" cx="76%" cy="84%" r="52%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0B0F1A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wingMain" x1="15%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="70%" stop-color="#F1F5FF"/>
+      <stop offset="100%" stop-color="#D8E0FF"/>
+    </linearGradient>
+    <linearGradient id="wingAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A5B4FC"/>
+      <stop offset="45%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <linearGradient id="crossbar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E0E7FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.05"/>
+    </linearGradient>
+    <filter id="drop" x="-16%" y="-16%" width="132%" height="132%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#03050C" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bg)"/>
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#glow)"/>
+  <rect x="0" y="0" width="512" height="512" rx="116" ry="116" fill="url(#bottomGlow)"/>
+  <rect x="3" y="3" width="506" height="506" rx="113" ry="113" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <g filter="url(#drop)">
+    <!-- Symmetrical right folded indigo plane (tailored resume & career ascent) -->
+    <path d="M256 106 L382 384 C387 395 379 406 367 406 L314 406 C306 406 299 401 296 394 L224 232 L256 106 Z"
+          fill="url(#wingAccent)"/>
+
+    <!-- Symmetrical left crisp white plane -->
+    <path d="M256 106 L130 384 C125 395 133 406 145 406 L198 406 C206 406 213 401 216 394 L288 232 L256 106 Z"
+          fill="url(#wingMain)"/>
+
+    <!-- Clean precision ascending crossbar bridging the fold -->
+    <path d="M214 316 L312 316 C322 316 329 325 326 335 L317 358 C314 364 308 368 301 368 L192 368 L214 316 Z"
+          fill="url(#crossbar)"/>
+  </g>
+
+  <!-- Crisp 4-point AI spark accent -->
+  <path d="M372 116 C374 139 382 147 405 149 C382 151 374 159 372 182 C370 159 362 151 339 149 C362 147 370 139 372 116 Z"
+        fill="#E0E7FF"/>
+</svg>

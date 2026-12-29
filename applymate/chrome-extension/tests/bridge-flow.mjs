@@ -60,6 +60,33 @@ export async function prepareBridge(id, chromeProfile) {
       let raw = '';
       for await (const chunk of request) raw += chunk.toString();
       const input = JSON.parse(JSON.parse(raw).messages[1].content);
+      if (input.buttons) {
+
+        assert.deepEqual(Object.keys(input).sort(),['buttons','sections'])
+        assert.doesNotMatch(JSON.stringify(input),/PRIVATE_|13812345678|example.com|"(?:value|url|locator|rule_action|checked|selected|path|html)":/)
+        const decisions=input.buttons.map(b=>{
+          if (b.text==='添加研修经历'){
+            assert.equal(b.dom,undefined)
+            assert.equal(b.nearest,input.sections.find(s=>s.title==='研修经历').id)
+            assert.ok(b.nearby.some(r=>r.section===b.nearest && r.row && r.dx>0))
+            return {id:b.id,kind:'add',section:b.nearest,evidence:['wording','row','nearest']}
+          }
+          if (b.text==='添加项目经历' && b.signals.includes('popup'))
+            return {id:b.id,kind:'add',section:b.dom,evidence:['wording','dom','popup']}
+          if (b.text==='完善') {
+            const charity=input.sections.find(s=>s.title==='公益经历')?.id
+            if (charity && b.nearest===charity) return {id:b.id,kind:'add',section:charity,evidence:['wording','nearest']}
+          }
+          // Hostile/misguided proposals on submit & link traps: local safety gate must block both.
+          if (b.text==='添加危险陷阱' && b.dom) {
+            return {id:b.id,kind:'add',section:b.dom,evidence:['wording','dom']}
+          }
+          return {id:b.id,kind:'unknown',section:'',evidence:['insufficient']}
+        })
+        response.writeHead(200, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify({choices:[{finish_reason:'stop',message:{role:'assistant',content:JSON.stringify({decisions})}}]}))
+        return
+      }
       if (input.fields.some(field => field.id)) {
         const meanings = Object.fromEntries(input.fields.map(field => [field.id, field.label === '内嵌联系部门' ? 'department' : 'unknown']));
         response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -88,6 +115,7 @@ export async function prepareBridge(id, chromeProfile) {
   const env = {
     ...process.env, APPLYMATE_BRIDGE_TOKEN: secret, APPLYMATE_API_TARGET: target, RESUME_DB_PATH: join(temp, 'isolated.sqlite3'),
     DASHSCOPE_API_KEY: 'test-key-not-a-secret', DASHSCOPE_BASE_URL: `http://127.0.0.1:${model.address().port}/v1`, DASHSCOPE_MODEL: 'mock-qwen',
+    NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost',
   };
   delete env.APPLYMATE_DESKTOP_DEV_ORIGIN;
   let backend, desktop, window;
@@ -376,7 +404,7 @@ export async function prepareBridge(id, chromeProfile) {
         block.insertAdjacentHTML('beforeend','<section><h3>其他信息</h3><button type="button">+</button></section>');
         block.lastElementChild.querySelector('button').onclick=()=>window.forbidden++;
       })()`);
-      await clickPanel('#scan-only');
+      await panelEval('scan().then(()=>true)');
       await observe(async()=>await text('#total')==='18','仅识别已有字段',4000);
       assert.deepEqual(await web('window.additions'),[]);
       await clickPanel('#scan-resume');
@@ -403,7 +431,7 @@ export async function prepareBridge(id, chromeProfile) {
         const frame=document.createElement('iframe');frame.id='dynamic';frame.style.height='560px';frame.onload=()=>resolve(true);frame.src='/dynamic.html';document.body.append(frame)
       })`);
       const demo=expr=>web(`(()=>{const w=document.querySelector('#dynamic').contentWindow,d=w.document;return ${expr}})()`);
-      await clickPanel('#scan-only');
+      await panelEval('scan().then(()=>true)');
       await observe(async()=>await text('#status')==='识别完成','动态表单初始识别');
       const initial=await text('#total');
       assert.equal(initial,'11');
@@ -440,12 +468,13 @@ export async function prepareBridge(id, chromeProfile) {
       assert.deepEqual(await demo(`[w.unsafe,d.querySelector('#salary').value,!!d.querySelector('#conditional')]`),[0,'',true]);
       for(const reason of ['官网校验未通过','重新渲染后内容丢失','新增字段','必填项未填写','请在官网亲自确认'])assert.ok((await text('#fields')).includes(reason),reason);
       const changes=await demo('w.changes');
-      await clickPanel('#rescan');
+      await clickPanel('#scan');
       await observe(async()=>await text('#total')==='58','条件字段纳入正式扫描',12000);
       assert.equal(await demo('w.changes'),changes,'重扫没有重复点击');
+      assert.equal(await panelEval('pageMap.field_catalog.length'),58);
       assert.equal(await demo('w.unsafe'),0);
       await web(`new Promise(resolve=>{const frame=document.querySelector('#dynamic');frame.onload=()=>resolve(true);frame.src='/competitions.html'})`);
-      await clickPanel('#scan-only');
+      await panelEval('scan().then(()=>true)');
       await observe(async()=>await text('#total')==='0','空竞赛模块');
       assert.equal(await demo('w.added'),0);
       await clickPanel('#scan-resume');

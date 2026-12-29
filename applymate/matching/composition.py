@@ -1,9 +1,16 @@
-"""Place confirmed answers in a private copy of the matching session's resume."""
+"""Place confirmed tailored changes in a private copy of the matching session's resume.
+
+Dual-track separation:
+- Track A (web-only form answers with `include_in_copy=False`) are NEVER written into the resume copy.
+- Track B (accepted JD phrasing rewrites) replace the matched sentence IN-PLACE inside the copy.
+- Track B (JD factual gap replies) merge into the matching experience or supplementary section.
+- Master resume is never mutated here; explicit sync to master happens only when requested by the user.
+"""
 import re
 
 from matching.fields import OPTION_OTHER, PRIVATE, SENSITIVE, STANDARDS
 from matching.records import TABLES
-from matching.schemas import FieldResult, Input, Report
+from matching.schemas import FieldResult, Input, JDRewrite, Report
 from matching.screening import normalized
 from resume.schemas import AdditionalSection, ResumeProfile
 
@@ -58,7 +65,7 @@ def resolve_row(profile, field: FieldResult, template: str):
     return row, leaf, section, getattr(row, identity) or ''
 
 
-def apply_field(profile, field, placement):
+def apply_field(profile, field, placement, *, overwrite: bool = False):
     standard = STANDARDS.get(field.standard_key)
     template = standard.resume_path if standard and field.resume_field else None
     if not template:
@@ -89,6 +96,10 @@ def apply_field(profile, field, placement):
     if isinstance(current, list):
         if leaf != 'description':
             values = [s.strip() for v in values for s in re.split('[、，,；;\n]', v)]
+        elif overwrite and field.standard_key == 'project_duties':
+            values = [v if re.match(r'^(?:项目职责|个人职责|本人职责|核心任务|负责|主导)', v) else f'项目职责：{v}' for v in values]
+        elif overwrite and field.standard_key == 'work_results':
+            values = [v if re.match(r'^(?:工作业绩|实习成果|工作成果|核心成果|成果|业绩)', v) else f'工作业绩：{v}' for v in values]
         additions = distinct(values, current)
         if additions:
             current.extend(additions)
@@ -96,10 +107,59 @@ def apply_field(profile, field, placement):
         else:
             placement.skipped = '已有相同内容'
     elif current and current.strip():
-        placement.skipped = '已有相同内容' if current.strip() == '、'.join(values) else '保留简历已有信息'
+        new_text = '、'.join(values)
+        if current.strip() == new_text:
+            placement.skipped = '已有相同内容'
+        elif overwrite:
+            placement.text = new_text
+            setattr(obj, leaf, new_text)
+        else:
+            placement.skipped = '保留简历已有信息'
     else:
         placement.text = '、'.join(values)
         setattr(obj, leaf, placement.text)
+
+
+def apply_rewrite(profile: ResumeProfile, rw: JDRewrite, placement: Placement):
+    final = clean(rw.edited_text or rw.suggested)
+    if not final or PRIVATE.search(final) or any(rule.search(final.casefold()) for _, rule in SENSITIVE):
+        placement.skipped = '内容不适用'
+        return
+    placement.section = rw.section_label
+    placement.title = rw.entry_title
+    if rw.target_path == 'summary':
+        if profile.summary and rw.original in profile.summary:
+            profile.summary = profile.summary.replace(rw.original, final, 1)
+            placement.section = placement.section or '个人简介'
+            placement.text = final
+        else:
+            placement.skipped = '原简介已变化'
+        return
+    m = re.fullmatch(r'(projects|experience)\[(\d+)\]\.description', rw.target_path)
+    if not m:
+        placement.skipped = '目标路径不支持'
+        return
+    table, idx = m[1], int(m[2])
+    rows = getattr(profile, table)
+    if not (0 <= idx < len(rows)):
+        placement.skipped = '对应经历不存在'
+        return
+    row = rows[idx]
+    identity, section_name, _ = TABLES[table]
+    placement.section = placement.section or section_name
+    placement.title = placement.title or (getattr(row, identity) or '')
+    # Exact bullet match first, then substring replacement within a bullet.
+    for i, bullet in enumerate(row.description):
+        if bullet.strip() == rw.original.strip():
+            row.description[i] = final
+            placement.text = final
+            return
+    for i, bullet in enumerate(row.description):
+        if rw.original in bullet:
+            row.description[i] = bullet.replace(rw.original, final, 1)
+            placement.text = final
+            return
+    placement.skipped = '原表述已变化'
 
 
 def apply_jd(profile, item, placement, extras):
@@ -110,8 +170,6 @@ def apply_jd(profile, item, placement, extras):
     if not text:
         placement.skipped = '没有可补充的内容'
         return
-    # A JD citation alone is not proof that a new achievement belongs to that project.
-    # Require a unique name in the answer, or a quote repeated in the answer itself.
     matches = []
     for table in ('projects', 'experience'):
         identity, section, _ = TABLES[table]
@@ -143,10 +201,16 @@ def compose(report: Report, profile: ResumeProfile):
     revised = profile.model_copy(deep=True)
     placements = []
     for field in report.fields:
-        if field.resolution != 'answered' or not field.answer:
+        if field.resolution != 'answered' or not field.answer or not field.include_in_copy:
             continue
         entry = Placement(source=field.field_key, label=field.standard_label)
         apply_field(revised, field, entry)
+        placements.append(entry)
+    for rw in (report.jd.rewrites if report.jd else []):
+        if rw.status != 'accepted':
+            continue
+        entry = Placement(source=rw.id, label='话术精修')
+        apply_rewrite(revised, rw, entry)
         placements.append(entry)
     extras = []
     for index, item in enumerate(report.jd.items if report.jd else []):

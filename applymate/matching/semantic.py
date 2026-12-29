@@ -15,8 +15,15 @@ from matching.fields import STANDARDS
 # more specific name than the existing resume field standard.
 WIRE_TO_STANDARD = {
     "company": "employer",
+    "work_company": "employer",
+    "work_title": "position",
+    "work_description": "work_details",
+    "work_duties": "work_duties",
+    "work_results": "work_results",
     "project_name": "project",
     "project_description": "project_details",
+    "project_duties": "project_duties",
+    "project_results": "project_results",
     "certificate": "certification",
     "award": "awards",
     "language": "languages",
@@ -39,3 +46,4 @@ def canonical_key(value: str | None) -> str | None:
 def standard_label(value: str | None) -> str | None:
     key = canonical_key(value)
     return STANDARDS[key].label if key else None
+

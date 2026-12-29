@@ -16,12 +16,26 @@ from pydantic import BaseModel, StringConstraints, ValidationError
 from starlette.requests import ClientDisconnect
 from starlette.concurrency import run_in_threadpool
 
+from page_review import review as review_entrances
+from page_v2 import understand_page as understand_page_v2
+from page_agent_v2 import run_widget_agent
+from page_fill_v2 import build_probe_hints, plan_calendar_steps_v2, plan_fill_v2, resolve_options_v2
+from bridge_protocol import (
+    AttachmentChunkReply, AttachmentChunkRequest, EntranceRequest, EntranceReply,
+    ProbeHintsReply, ProbeHintsRequest,
+    V2CalendarPlanReply, V2CalendarPlanRequest,
+    V2FillPlanReply, V2FillPlanRequest, V2ResolveOptionsReply, V2ResolveOptionsRequest,
+    V2UnderstandReply, V2UnderstandRequest,
+    V2WidgetAgentReply, V2WidgetAgentRequest,
+)
 from bridge_protocol import FillPlan, FillRequest, SectionCounts, SectionRequest
 from matching.records import section_counts
 from matching.autofill import PrepareFill, prepare_plan
+from resume.attachments import AttachmentStore
 from resume.profile_store import get_resume_store
 
-from bridge_protocol import MAX_MESSAGE, TOKEN, Presence, ScanMessage, ScanPage, StrictModel, decode_json
+from matching.form_privacy import public_scan
+from bridge_protocol import MAX_MESSAGE, MAX_SCAN_BYTES, TOKEN, Presence, ScanMessage, ScanPage, StrictModel, decode_json
 from chrome_arrangement import classify_fields, local_categories
 from config import ENV_FILE
 from matching.screening import screen
@@ -53,20 +67,20 @@ def authenticate(request: Request):
         raise HTTPException(401, "浏览器连接鉴权失败。", headers={"WWW-Authenticate": "Bearer"})
 
 
-async def validated(request: Request, model: type[BaseModel]):
+async def validated(request: Request, model: type[BaseModel], limit: int = MAX_MESSAGE):
     if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise HTTPException(415, "请发送 JSON 消息。")
     length = request.headers.get("content-length")
     if length is not None:
         try:
-            if int(length) > MAX_MESSAGE:
+            if int(length) > limit:
                 raise HTTPException(413, "浏览器连接消息过大。")
         except ValueError:
             raise HTTPException(400, "无效的消息长度。") from None
     body = bytearray()
     try:
         async for chunk in request.stream():
-            if len(body) + len(chunk) > MAX_MESSAGE:
+            if len(body) + len(chunk) > limit:
                 raise HTTPException(413, "浏览器连接消息过大。")
             body.extend(chunk)
         return model.model_validate(decode_json(body))
@@ -92,6 +106,7 @@ class MemoryBridge:
         self.job_names: dict[str, JobNames] = {}
         self.owners: dict[str, str] = {}
         self.plans: dict[str, FillPlan] = {}
+        self.review_slots = BoundedSemaphore(2)
         self.model_slots = BoundedSemaphore(2)
 
     def purge(self, now):
@@ -148,6 +163,7 @@ class MemoryBridge:
             return {"connected": bool(self.sessions), "last_communication_at": self.last_communication_at}
 
     def store(self, data: ScanMessage, owner=None):
+        data = public_scan(data)
         key = job_key(data.payload.page)
         payload = data.payload.model_dump(exclude_unset=True)
         fields, screening = screen(data.payload.fields)
@@ -270,14 +286,137 @@ def create_bridge_router(state: MemoryBridge | None = None):
     router = APIRouter(prefix=PREFIX, dependencies=[Depends(authenticate)], tags=["浏览器连接"])
     state = state if state is not None else MemoryBridge()
 
+    @router.post("/scan/bulk")
     @router.post("/scan")
     async def receive(request: Request, response: Response, background: BackgroundTasks):
-        scan = await validated(request, ScanMessage)
+        scan = await validated(request, ScanMessage, MAX_SCAN_BYTES if request.url.path.endswith("/bulk") else MAX_MESSAGE)
+        scan = public_scan(scan)
         entry, pending = state.store(scan, request.headers.get("x-applymate-session"))
         if pending:
             background.add_task(state.arrange, entry, scan)
         response.headers["Cache-Control"] = "no-store"
         return {"success": True, "request_id": scan.request_id}
+
+    @router.post('/entrances', response_model=EntranceReply)
+    async def entrances(request: Request, response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, EntranceRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return EntranceReply(request_id=body.request_id, snapshot_id=body.snapshot_id, status='busy', decisions=[])
+        try:
+            return await run_in_threadpool(review_entrances, body)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/v2/understand', response_model=V2UnderstandReply)
+    async def v2_understand(request: Request, response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, V2UnderstandRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return V2UnderstandReply(request_id=body.request_id, status='busy')
+        try:
+            return await run_in_threadpool(understand_page_v2, body)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/v2/fill-plan', response_model=V2FillPlanReply)
+    async def v2_fill_plan(request: Request, response: Response, store=Depends(get_resume_store)):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, V2FillPlanRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return V2FillPlanReply(request_id=body.request_id, status='busy')
+        try:
+            return await run_in_threadpool(plan_fill_v2, body, store)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/v2/resolve-options', response_model=V2ResolveOptionsReply)
+    async def v2_resolve_options(request: Request, response: Response, store=Depends(get_resume_store)):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, V2ResolveOptionsRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return V2ResolveOptionsReply(request_id=body.request_id, status='busy')
+        try:
+            return await run_in_threadpool(resolve_options_v2, body, store)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/v2/calendar-plan', response_model=V2CalendarPlanReply)
+    async def v2_calendar_plan(request: Request, response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, V2CalendarPlanRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return V2CalendarPlanReply(request_id=body.request_id, status='busy')
+        try:
+            return await run_in_threadpool(plan_calendar_steps_v2, body)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/v2/widget-agent', response_model=V2WidgetAgentReply)
+    async def v2_widget_agent(request: Request, response: Response, store=Depends(get_resume_store)):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, V2WidgetAgentRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        if not state.review_slots.acquire(blocking=False):
+            return V2WidgetAgentReply(request_id=body.request_id, status='busy')
+        try:
+            return await run_in_threadpool(run_widget_agent, body, store)
+        finally:
+            state.review_slots.release()
+
+    @router.post('/probe-hints', response_model=ProbeHintsReply)
+    async def probe_hints(request: Request, response: Response, store=Depends(get_resume_store)):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, ProbeHintsRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        return await run_in_threadpool(build_probe_hints, body.request_id, store)
+
+    @router.post('/attachments/chunk', response_model=AttachmentChunkReply)
+    async def attachment_chunk(request: Request, response: Response, store=Depends(get_resume_store)):
+        response.headers['Cache-Control'] = 'no-store'
+        body = await validated(request, AttachmentChunkRequest)
+        owner = request.headers.get('x-applymate-session')
+        with state.lock:
+            state.purge(monotonic())
+            if not owner or owner not in state.sessions:
+                raise HTTPException(409, '请重新连接插件。')
+        chunk = await run_in_threadpool(AttachmentStore(store).read_chunk, body.attachment_id, body.chunk_index)
+        if chunk is None:
+            return AttachmentChunkReply(request_id=body.request_id, status='missing', attachment_id=body.attachment_id)
+        return AttachmentChunkReply(request_id=body.request_id, status='ok', **chunk)
 
     @router.post('/sections', response_model=SectionCounts)
     async def sections(request: Request, response: Response, store=Depends(get_resume_store)):

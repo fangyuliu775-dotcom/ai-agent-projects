@@ -8,16 +8,19 @@
   /** @typedef {{page: {url: string, domain: string, title: string, company: ?string, job_title: ?string},
    * fields: Field[], summary: {total: number, required: number, optional: number, unidentified: number},
    * warnings: string[]}} ScanResult */
-  const ariaWidgets = '[role="combobox"], [role="listbox"], [role="radiogroup"], [role="radio"], [role="checkbox"]';
+  const adapters = globalThis.applyMateAdapters || {};
+  const ariaWidgets = '[role="combobox"], [role="listbox"], [role="radiogroup"], [role="radio"], [role="checkbox"], [role="switch"]';
   const campusChoice = '.send_list > li.send_box .el-radio, .send_list > li.send_box .el-checkbox';
-  const widget = '.send_list > li.send_box .el-dropdown, .ant-select, .ant-cascader, .el-select, .el-cascader, .arco-select, .semi-select, .ivu-select, .ant-cascader-picker, [aria-haspopup="listbox"], [aria-haspopup="tree"]';
+  const widget = '.send_list > li.send_box .el-dropdown, ' + (adapters.selectWidgetSelector || '.ant-select, .ant-cascader, .el-select, .el-cascader, .arco-select, .semi-select, .ivu-select, .ant-cascader-picker') + ', [aria-haspopup="listbox"], [aria-haspopup="tree"]';
   const rangePicker = '.ant-picker-range,.el-date-editor--daterange,.el-date-editor--monthrange,.arco-picker-range,.semi-datepicker-range-input,[class*=date-range-picker i],[class*=dateRangePicker i]';
   const picker = `.ant-picker,.el-date-editor,.ant-calendar-picker,.arco-picker,.semi-datepicker,.semi-datepicker-input,${rangePicker}`;
   const editor = '[contenteditable=true],[contenteditable=""],[contenteditable=plaintext-only]';
-  const optionSelector = '[role=option], [role=treeitem], .ant-select-item-option, .ant-cascader-menu-item, .el-select-dropdown__item, .el-cascader-node, .arco-select-option, .semi-select-option';
+  const optionSelector = '[role=option], [role=treeitem], .ant-cascader-menu-item, .el-cascader-node, ' + (adapters.selectOptionSelector || '.ant-select-item-option, .el-select-dropdown__item, .arco-select-option, .semi-select-option');
+  const choiceWrapperSel = adapters.choiceWrapperSelector || '';
+  const choiceGroupSel = adapters.choiceGroupSelector || '';
   const native = 'input, textarea, select';
   const kuaishouCareer = location.hostname === 'zhaopin.kuaishou.cn';
-  const unsupported = '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="spinbutton"], [role="switch"], [role="slider"], [role="menu"], [aria-haspopup="listbox"], [aria-haspopup="menu"], [aria-autocomplete]';
+  const unsupported = '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="spinbutton"], [role="slider"], [role="menu"], [aria-haspopup="listbox"], [aria-haspopup="menu"], [aria-autocomplete]';
   const groupSelector = 'fieldset, [role="group"], [role="radiogroup"]';
   const structuralSkip = '.send_list > li.send_box .el-dropdown, input, textarea, select, button, output, script, style, template, iframe, [contenteditable], [aria-live], [role="status"], [role="alert"], [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], .ant-select, .el-select, .el-cascader, .ant-cascader, [aria-haspopup=listbox], [hidden], [aria-hidden="true"]';
   const controlState = '[role="option"], option, [aria-selected], [aria-checked], [contenteditable], [aria-live], output';
@@ -33,6 +36,13 @@
     const normalized = value.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[^\p{L}\p{N}]+/gu, ' ');
     return privateText.test(normalized) || /\b(?:onetime(?:code|password)?|(?:verification|security|sms|auth|mfa|2fa)code|card(?:no|num|number|expiry|expiration)|cc(?:num|number|expiry|exp|csc))\b/i.test(normalized);
   });
+  const localPathText = /(?:\bfile:\/{1,3}|\b[A-Z]:[\\/]|\\\\[\w.-]+\\|(?:^|[\s(])\/(?:Users|home|private|tmp|var|Volumes|mnt|media|root|Documents|Desktop)\/)/i;
+  function cleanOptionText(value) {
+    const s = metadata(value);
+    if (!s || localPathText.test(s) || isPrivate(s)) return null;
+    if (/[\u0000-\u001F\u007F-\u009F\uD800-\uDFFF]/.test(s)) return null;
+    return s;
+  }
 
   function text(el) {
     if (!el) return null;
@@ -145,18 +155,25 @@
     const row = cell?.parentElement;
     const column = cell?.closest('table')?.tHead?.rows[0]?.cells[cell.cellIndex];
     if (row && column?.colSpan === 1 && caption(column)) return column;
+    const isChoiceNode = el.matches('input[type="radio"],input[type="checkbox"]') ||
+      (choiceGroupSel && el.matches(choiceGroupSel)) ||
+      (choiceWrapperSel && el.matches(choiceWrapperSel)) ||
+      el.matches('[role="radiogroup"],[role="group"]');
     // The control may sit inside many layers of a UI library, with the caption in a sibling column.
     for (let child = el, depth = 0; child?.parentElement && depth < 10; child = child.parentElement, depth++) {
       if (child.matches('form,section,fieldset,body,tr')) break;
       const rowBox = child.parentElement;
       if (rowBox.matches(rowSelector)) {
         const labels = [...rowBox.querySelectorAll('label,[class*="label" i],dt,[class*="field-title" i]')]
-          .filter(n => n.closest(rowSelector) === rowBox && !n.contains(el) && (!n.htmlFor || n.htmlFor===el.id) && caption(n));
+          .filter(n => n.closest(rowSelector) === rowBox && !n.contains(el) && !el.contains(n) &&
+            (!choiceWrapperSel || !n.closest(choiceWrapperSel)) &&
+            (!choiceGroupSel || !n.closest(choiceGroupSel)) &&
+            (!n.htmlFor || n.htmlFor===el.id) && caption(n));
         if (new Set(labels.map(caption)).size === 1) return labels[0];
         const title = rowBox.firstElementChild;
-        if (title && !title.contains(el) && title.matches('span,div,dt,strong') && caption(title) &&
+        if (title && !title.contains(el) && !el.contains(title) && title.matches('span,div,dt,strong') && caption(title) &&
             !title.matches('[role],[aria-live],[class*=hint i],[class*=error i]') &&
-            rowBox.querySelectorAll(`${native},${editor},${ariaWidgets}`).length===1) return title;
+            (isChoiceNode || rowBox.querySelectorAll(`${native},${editor},${ariaWidgets}`).length===1)) return title;
       }
       let previous = child.previousElementSibling;
       while (previous && (!visible(previous) || previous.matches('i,svg,.required,.asterisk') && !caption(previous))) previous = previous.previousElementSibling;
@@ -168,6 +185,7 @@
       }
       const siblings = child.parentElement.querySelectorAll('input:not([type=hidden]),textarea,select,[role="combobox"]');
       if (siblings.length > 1 && !child.closest('[role="combobox"]')) {
+        if (isChoiceNode && [...siblings].every(s => s.matches('input[type="radio"],input[type="checkbox"]'))) continue;
         const rangeTitle=child.parentElement.previousElementSibling;
         if (siblings.length===2 && timeRange.test(caption(rangeTitle))) return rangeTitle;
         break;
@@ -217,6 +235,89 @@
   }
 
   const marked = n=>/^[*＊]|[*＊]$|[（(]必填[）)]/.test(text(n)?.trim() || '') || !!n?.querySelector('.required,.asterisk,[data-required=true]');
+
+  function choiceShellFor(el) {
+    if (!el.matches('input[type="radio"], input[type="checkbox"]')) return null;
+    if (visible(el)) return null;
+    const enclosingLabel = el.closest('label');
+    if (enclosingLabel && visible(enclosingLabel) && !disabled(enclosingLabel) &&
+        enclosingLabel.querySelectorAll('input:not([type="hidden"]),textarea,select').length === 1) {
+      return enclosingLabel;
+    }
+    const id = attr(el, 'id');
+    if (id) {
+      const linked = el.getRootNode().querySelector(`label[for="${CSS.escape(id)}"]`);
+      if (linked && visible(linked) && !disabled(linked)) return linked;
+    }
+    if (choiceWrapperSel) {
+      const wrapper = el.closest(choiceWrapperSel);
+      if (wrapper && visible(wrapper) && !disabled(wrapper) &&
+          wrapper.querySelectorAll('input:not([type="hidden"]),textarea,select').length === 1) {
+        return wrapper;
+      }
+    }
+    return null;
+  }
+
+  function rowLabelFor(container, members = []) {
+    if (!container) return null;
+    const containsMember = n => container.contains(n) || members.some(m => n.contains(m.choiceShell || m.anchor) || n.contains(m.anchor));
+    const row = container.matches(rowSelector) ? container : container.closest(rowSelector);
+    if (row) {
+      const labels = [...row.querySelectorAll('label,[class*="label" i],dt,[class*="field-title" i]')]
+        .filter(n => n.closest(rowSelector) === row && !containsMember(n) &&
+          (!choiceWrapperSel || !n.closest(choiceWrapperSel)) &&
+          (!choiceGroupSel || !n.closest(choiceGroupSel)) &&
+          !n.htmlFor && caption(n));
+      if (new Set(labels.map(caption)).size === 1) return labels[0];
+      const title = row.firstElementChild;
+      if (title && !containsMember(title) && title.matches('span,div,dt,strong,label') && caption(title) &&
+          !title.matches('[role],[aria-live],[class*=hint i],[class*=error i]')) return title;
+    }
+    return layoutLabel(container);
+  }
+
+  const pillActionText = /^(?:(?:提交|申请|删除|保存|添加|新增|增加|新建|补充|展开|收起|上传|下载|取消|确定|确认|登录|注册|下一步|上一步|返回|编辑|修改|搜索|重置|筛选|过滤|只看|全选|清空)(?:$|[\s\d（(])|(?:submit|delete|add|save|upload|download|cancel|confirm|filter|search|reset|edit|next|prev|back)\b)/i;
+  function discoverPillGroups(root) {
+    const map = new Map();
+    const excludeRegion = 'nav,header,footer,aside,[role="toolbar"],[role="menubar"],[role="tablist"],[role="navigation"],[contenteditable]';
+    const byParent = new Map();
+    for (const btn of root.querySelectorAll('button[type="button"][aria-pressed], [role="button"][aria-pressed]')) {
+      const pressed = btn.getAttribute('aria-pressed');
+      if (pressed !== 'true' && pressed !== 'false') continue;
+      if (!visible(btn) || disabled(btn) || btn.closest(excludeRegion)) continue;
+      if (btn.matches('a[href],[role="tab"],[role="menuitem"],[aria-haspopup],[aria-controls]')) continue;
+      if (btn.querySelector('input,textarea,select,button,a[href],[contenteditable]')) continue;
+      const optionText = clean(btn.textContent) || clean(attr(btn, 'aria-label'));
+      if (!optionText || optionText.length > 40 || isPrivate(optionText) || pillActionText.test(optionText)) continue;
+      const container = (choiceGroupSel && btn.closest(choiceGroupSel)) || btn.closest('[role="group"]') || btn.parentElement;
+      if (!container || container.matches('body,form,main,section')) continue;
+      if (!container.closest(`form,[role="form"],fieldset,section,${rowSelector}`)) continue;
+      if (container.querySelector('input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"]')) continue;
+      if (!byParent.has(container)) byParent.set(container, []);
+      byParent.get(container).push({ btn, optionText });
+    }
+    for (const [container, items] of byParent) {
+      if (items.length < 2) continue;
+      const explicit = explicitLabel(container);
+      const heading = groupLabel(container);
+      const visualNode = rowLabelFor(container, items.map(it => ({ anchor: it.btn })));
+      const visualTitle = caption(visualNode);
+      const near = nearby(container);
+      const labelObj = explicit ? { ...explicit, label: clean(explicit.label) || explicit.label } :
+        heading ? { label: heading, label_source: 'group', confidence: 0.91 } :
+        visualTitle ? { label: visualTitle, label_source: 'visual_label', confidence: 0.90 } :
+        near && !generic.test(near) && !sectionName.test(near) ? { label: near, label_source: 'adjacent_text', confidence: 0.62 } : null;
+      if (!labelObj?.label || isPrivate(labelObj.label)) continue;
+      const type = container.matches('[aria-multiselectable="true"],[data-multiple="true"]') ? 'checkbox' : 'radio';
+      const required = container.matches('[aria-required="true"]') || !!visualNode?.matches('.required,.is-required,.ant-form-item-required') ||
+        !!visualNode?.querySelector('.required,.ant-form-item-required') || !!container.closest('.ant-form-item-has-required,.el-form-item.is-required,[data-required="true"]') ||
+        /^[*＊]|[*＊]$|[（(]必填[）)]/.test(text(visualNode) || '');
+      const groupInfo = { container, type, labelObj, required };
+      for (const { btn, optionText } of items) map.set(btn, { ...groupInfo, optionText });
+    }
+    return map;
+  }
 
   function fileTrigger(el) {
     if (!el.matches('input[type="file"]')) return null;
@@ -311,23 +412,36 @@
   }
 
   function dropdownOptions(el) {
+    const dedupe = (labels) => {
+      const seen = new Set(), out = [];
+      for (const raw of labels) {
+        const s = cleanOptionText(raw);
+        if (s && !seen.has(s)) { seen.add(s); out.push({ label: s }); }
+      }
+      return out;
+    };
     if (el.matches('select')) {
-      return Array.from(el.querySelectorAll('option')).filter((item) => !disabled(item) && !item.matches('[hidden], [aria-hidden="true"]'))
-        .map(optionLabel).filter(Boolean).map((label) => ({ label }));
+      return dedupe(Array.from(el.querySelectorAll('option')).filter((item) => !disabled(item) && !item.matches('[hidden], [aria-hidden="true"]'))
+        .map(optionLabel).filter(Boolean));
     }
     const list = el.matches('input[list]') ? el.getRootNode().getElementById(attr(el, 'list')) : null;
     const anchors = [el,...el.querySelectorAll('[aria-controls],[aria-owns]')];
     const targets = new Set([el, ...anchors.flatMap(a=>[...referenced(a,'aria-controls'),...referenced(a,'aria-owns')]), ...(list ? [list] : [])]);
     const choices = new Set();
     for (const target of targets) {
+      if (target !== el && el.matches('.ant-select')) {
+        const st = target.ownerDocument.defaultView.getComputedStyle(target);
+        if (st.height === '0px' && st.width === '0px' && st.overflow === 'hidden') continue;
+      }
       for (const item of target.querySelectorAll(`${optionSelector}, option`)) {
         if (!disabled(item) && !item.matches('[hidden], [aria-hidden="true"]')) choices.add(item);
       }
     }
-    return Array.from(choices, optionLabel).filter(Boolean).map((label) => ({ label }));
+    return dedupe(Array.from(choices, optionLabel).filter(Boolean));
   }
 
   const scopes=[];
+  const componentInfo = new Map();
   const moduleRoots = new Map();
   const campusNames = new Map(), manual = [], omitted = new WeakSet();
   function scanScope(root, scope = []) {
@@ -338,8 +452,15 @@
     const start=atoms.length;
     scopes.push(root);
     scopePaths.set(root,scope);
+    const known='[role=combobox],'+widget;
+    const detector=globalThis.applyMateComponentDiscovery;
+    const inferred=detector.discover(root,{visible,disabled,referenced,known,picker,layoutLabel,caption,explicitLabel});
+    for (const [element,info] of inferred) componentInfo.set(element,info);
     const dropdowns = [...root.querySelectorAll(`[role=combobox], ${widget}`)].filter(el =>
       !el.matches('select') && !el.closest(picker) && !el.parentElement?.closest(`[role=combobox], ${widget}`));
+    for (const [element,info] of inferred) {
+      if (info.kind!=='date_picker' && !dropdowns.includes(element)) dropdowns.push(element);
+    }
     const proxies = new Set(dropdowns);
     const dropdownContents = new Set();
     const customAnchors = new Set();
@@ -352,7 +473,15 @@
         for (const list of [...referenced(child, 'aria-controls'), ...referenced(child,'aria-owns')]) dropdownContents.add(list);
       }
     }
-    for (const el of root.querySelectorAll(`${native}, ${ariaWidgets}, ${widget}, ${editor}, ${campusChoice}`)) {
+    const standard=[native,ariaWidgets,widget,editor,campusChoice].join(',');
+    const pills=discoverPillGroups(root);
+    const controls=new Set(root.querySelectorAll(standard));
+    for (const el of inferred.keys()) controls.add(el);
+    for (const el of pills.keys()) controls.add(el);
+    const ordered=[...controls].sort((a,b)=>a===b ? 0 : a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    for (const el of ordered) {
+      const info=inferred.get(el);
+      const pill=pills.get(el);
       const shell=el.closest(campusChoice);
       const ignored=el.closest('.no_experience,.switch_box,.applicant-department,.dep_content,.hide_box > .send_content');
       if (campus?.ignored.has(el) || campus?.ignored.has(ignored) || (shell && shell!==el && campus?.groups.has(shell))) {
@@ -361,50 +490,73 @@
       }
       // One option may expose an ARIA shell and a native control. Keep just one target.
       if (el.matches('input[type=radio],input[type=checkbox]')) {
-        const shell=el.parentElement?.closest(`[role=${el.type}]`);
-        if (shell && visible(shell) && !disabled(shell)) continue;
+        const ariaShell=el.parentElement?.closest(`[role=${el.type}]` + (el.type==='checkbox' ? ',[role=switch]' : ''));
+        if (ariaShell && visible(ariaShell) && !disabled(ariaShell)) continue;
       }
-      const combo = proxies.has(el);
-      const editable = el.matches(editor);
+      const combo = !pill && proxies.has(el);
+      const editable = !pill && el.matches(editor);
       const part=layout?.labels.get(el);
-      const calendar = el.matches('input') && (el.closest(picker) || part?.date);
-      if (el.matches(widget) && !combo && !el.matches(native)) continue;
+      const calendar = info?.kind==='date_picker' || el.matches('input') && (el.closest(picker) || part?.date);
+      if (el.matches(widget) && !combo && !el.matches(native) && !pill) continue;
       const trigger = visible(el) ? null : fileTrigger(el);
+      const choiceShell = visible(el) || trigger || pill ? null : choiceShellFor(el);
       if (part?.campus && part.label==='简历附件' && el.matches('input[type=file]') &&
           atoms.some(a=>a.field.type==='file' && a.anchor.closest('.send_box')===el.closest('.send_box'))) continue;
-      if (dropdownContents.has(el) || (!trigger && !visible(el)) || disabled(el)) continue;
-      if (!combo && !calendar && el.matches('input:not([type="checkbox"]):not([type="radio"]):not([role="combobox"])[readonly], textarea[readonly], [aria-readonly="true"]')) continue;
+      if (dropdownContents.has(el) || (!trigger && !choiceShell && !visible(el)) || (disabled(el) && !info?.locked)) continue;
+      if (!combo && !calendar && !pill && el.matches('input:not([type="checkbox"]):not([type="radio"]):not([role="combobox"])[readonly], textarea[readonly], [aria-readonly="true"]')) continue;
       if (el.matches('input') && /^(hidden|password|button|submit|reset|image)$/.test(el.type)) continue;
-      const role = shell===el && part?.campus ? (el.matches('.el-radio')?'radio':'checkbox') : combo ? 'combobox' : editable ? 'textarea' : attr(el, 'role');
-      const group = (role === 'radiogroup' ? el.parentElement : el)?.closest(groupSelector) || null;
-      const fieldset = el.closest('fieldset');
+      const isSwitch = !pill && attr(el, 'role') === 'switch';
+      const role = pill ? pill.type : shell===el && part?.campus ? (el.matches('.el-radio')?'radio':'checkbox') : combo ? 'combobox' : editable ? 'textarea' : attr(el, 'role');
+      const hostNode = choiceShell || el;
+      const group = (role === 'radiogroup' ? el.parentElement : hostNode)?.closest(groupSelector) || null;
+      const fieldset = hostNode.closest('fieldset');
       const inlineInput = role === 'combobox' && !el.matches('input') ? el.querySelector('input:not([type="hidden"])') : null;
-      if (combo && (el.matches('.is-disabled,.ant-select-disabled,.arco-select-disabled,[aria-readonly=true]') ||
+      if (combo && !info?.locked && (el.matches('.is-disabled,.ant-select-disabled,.arco-select-disabled,.semi-select-disabled,.t-is-disabled,.n-select--disabled,[aria-readonly=true]') ||
           [...el.querySelectorAll('input:not([type=hidden])')].some(n=>disabled(n) || sensitive(n,group)))) continue;
+      if (info && [...el.querySelectorAll('input:not([type=hidden])')].some(n=>sensitive(n,group))) continue;
       if (sensitive(el, group) || (fieldset && fieldset !== group && isPrivate(groupLabel(fieldset))) ||
         (inlineInput && sensitive(inlineInput, group))) continue;
-      const nativeType = role === 'combobox' ? 'combobox' : role === 'listbox' ? 'listbox' : role === 'radiogroup' ? 'radio' :
+      const nativeType = pill ? pill.type : isSwitch ? 'checkbox' : info?.kind==='date_picker' ? 'text' : role === 'combobox' ? 'combobox' : role === 'listbox' ? 'listbox' : role === 'radiogroup' ? 'radio' :
         el.matches(native) ? (el.matches('input') ? el.type : el.localName) : role;
       if (role === 'radiogroup') {
         if (!el.querySelector('input[type="radio"], [role="radio"]')) warnings.add('有单选组未提供可识别的选项。');
         continue;
       }
-      const visual = part?.campus ? part.head : part?.head || layoutLabel(el);
-      let label = part?.campus ? {label:metadata(part.label),label_source:'visual_label',confidence:0.94} :
+      let visual = part?.campus ? part.head : part?.head || layoutLabel(hostNode);
+      if (!visual && info && el.parentElement?.childElementCount===2 &&
+          el.previousElementSibling?.matches('span,label,dt,strong') && caption(el.previousElementSibling)) {
+        visual=el.previousElementSibling;
+      }
+      let label = pill ? pill.labelObj : part?.campus ? {label:metadata(part.label),label_source:'visual_label',confidence:0.94} :
         describe(el, group, inlineInput, visual, trigger);
+      if (isSwitch && label.label_source === 'control_text') {
+        label = { label: null, label_source: 'unidentified', confidence: 0 };
+      }
+      if (!pill && !isSwitch && nativeType === 'checkbox' && visual && caption(visual) &&
+          /^(?:是|开启|同意|接受|有|yes|true|on)$/i.test(label.label || '') && caption(visual) !== label.label) {
+        label = { label: caption(visual), label_source: 'visual_label', confidence: 0.90 };
+      }
       if (part && !part.campus && !isPrivate(label.label) && (!label.label || part.compound || ['adjacent_text','placeholder'].includes(label.label_source))) {
         label={label:part.label,label_source:'visual_label',confidence:0.91};
       }
-      const section=layoutGroup(el);
+      const section=layoutGroup(pill ? pill.container : hostNode);
       const groupName = / \d+$/.test(section) ? section : groupLabel(group) || section;
       if (editable && (!label.label || el.parentElement?.closest(editor) || (!el.closest('form,[role=form],section,fieldset') && !el.matches('[role=textbox],.ql-editor,[aria-label],[aria-labelledby]')))) continue;
       if (isPrivate(label.label, groupName, visibleHeading(visual))) continue;
+      if (info?.kind==='date_picker' && el.matches('input')) {
+        const siblings=[...el.parentElement.querySelectorAll('input')].filter(n=>inferred.get(n)?.kind==='date_picker');
+        const hint=attr(el,'placeholder') || '';
+        if (siblings.length===2 && (/开始|结束|start|end/i.test(hint) || timeRange.test(caption(visual)))) {
+          label={label:/结束|end/i.test(hint)?'结束时间':/开始|start/i.test(hint)?'开始时间':
+            siblings[0]===el?'开始时间':'结束时间', label_source:'visual_label',confidence:0.86};
+        }
+      }
       const type = fieldType(el, nativeType, label.label);
-      const nativeGroup = el.matches('input') && (type === 'radio' || type === 'checkbox');
+      const nativeGroup = !pill && !isSwitch && el.matches('input') && (type === 'radio' || type === 'checkbox');
       const name = attr(el, 'name') || attr(inlineInput, 'name');
-      const required = [...(el.labels || []),...referenced(el,'aria-labelledby').filter(n=>!possibleAnswer(n))].some(marked) ||
+      const required = (pill ? pill.required : false) || [...(el.labels || []),...referenced(el,'aria-labelledby').filter(n=>!possibleAnswer(n))].some(marked) ||
         !!part?.required || el.matches('[required], [aria-required="true"]') || !!inlineInput?.matches('[required], [aria-required="true"]') ||
-        !!visual?.matches('.required, .is-required, .ant-form-item-required') || !!visual?.querySelector('.required,.ant-form-item-required') || !!el.closest(rowSelector)?.querySelector('.ant-form-item-label .ant-form-item-required') || !!el.closest('.ant-form-item-has-required, .el-form-item.is-required, [data-required="true"]') ||
+        !!visual?.matches('.required, .is-required, .ant-form-item-required') || !!visual?.querySelector('.required,.ant-form-item-required') || !!hostNode.closest(rowSelector)?.querySelector('.ant-form-item-label .ant-form-item-required') || !!hostNode.closest('.ant-form-item-has-required, .el-form-item.is-required, [data-required="true"]') ||
         (!part?.campus && /^[*＊]|[*＊]$|[（(]必填[）)]/.test(text(visual) || label.label || '')) ||
         ((type === 'checkbox' || type === 'radio') && !!group?.matches('[aria-required="true"]'));
       let choices = /^(select|combobox|listbox)$/.test(type) || el.matches('input[list]') ? dropdownOptions(el) : [];
@@ -415,11 +567,17 @@
       if ((type === 'combobox' || type === 'listbox') && !choices.length) warnings.add('部分下拉框按需加载，填写时会在对应控件中查找选项。');
       const location = locator(el, scope);
       if (type === 'radio' || type === 'checkbox') {
-        const option = shell===el && part?.campus ? text(el.querySelector('.el-radio__label,.el-checkbox__label')) : explicitLabel(el)?.label || (!el.matches(native) ? text(el) : null);
+        const option = pill ? pill.optionText : isSwitch ? (label.label || '开启') :
+          shell===el && part?.campus ? text(el.querySelector('.el-radio__label,.el-checkbox__label')) :
+          explicitLabel(el)?.label || (choiceShell ? text(choiceShell) : null) || (!el.matches(native) ? text(el) : null);
         if (option) choices.push({ label: option, locator: location });
       }
+      const choiceGroup = !pill && !isSwitch && (type === 'radio' || type === 'checkbox') && choiceGroupSel ? hostNode.closest(choiceGroupSel) : null;
+      const rawRowBox = !pill && !isSwitch && (type === 'radio' || type === 'checkbox') && !group && !choiceGroup ? hostNode.closest(rowSelector) : null;
+      const choiceBox = rawRowBox && !rawRowBox.querySelector(`input:not([type="hidden"]):not([type="${type}"]),textarea,select,[role="combobox"],[contenteditable="true"]`) ? rawRowBox : null;
       atoms.push({
-        choiceRow: part?.choice, anchor: el, owner: el.form || el.closest('form') || root, group, nativeGroup, scope: root,
+        choiceRow: part?.choice, choiceShell, choiceGroup, choiceBox, pillGroup: pill?.container || null, pillInfo: pill || null, isSwitch,
+        anchor: el, owner: el.form || el.closest('form') || root, group, nativeGroup, scope: root,
         field: {
           ...label, type, required, placeholder: attr(el, 'placeholder') || attr(el, 'aria-placeholder') || attr(inlineInput, 'placeholder'),
           name, id: attr(el, 'id') || attr(inlineInput, 'id'), options: choices, group: groupName, locator: location,
@@ -453,38 +611,66 @@
       if (consumed.has(atom)) continue;
       anchors.push(atom.anchor);
       const { field, group, owner, scope, nativeGroup } = atom;
-      const choice = field.type === 'radio' || field.type === 'checkbox';
+      const choice = !atom.isSwitch && (field.type === 'radio' || field.type === 'checkbox');
       const ariaGroup = choice && group?.matches(field.type === 'radio' ? '[role="radiogroup"]' : '[role="group"]');
       const boundary = 'section,fieldset,[data-repeat-row],[data-experience-row],[data-section],.experience_box,.info_list,[role=tabpanel]';
       const box=atom.anchor.closest(boundary);
-      const sameChoice = (other) => other.field.type === field.type && other.scope === scope && other.owner === owner &&
+      const sameChoice = (other) => !other.isSwitch && other.field.type === field.type && other.scope === scope && other.owner === owner &&
         other.anchor.closest(boundary)===box && !consumed.has(other);
+      const compatibleName = (other) => (!other.field.name && !field.name) || (!!field.name && other.field.name === field.name);
       let members = [atom];
-      if (choice && atom.choiceRow) {
+      if (choice && atom.pillGroup) {
+        members = atoms.filter((other) => sameChoice(other) && other.pillGroup === atom.pillGroup);
+      } else if (choice && atom.choiceRow) {
         members = atoms.filter(other=>sameChoice(other) && other.choiceRow===atom.choiceRow);
       } else if (choice && nativeGroup && field.name) {
         members = atoms.filter((other) => sameChoice(other) && other.nativeGroup && other.anchor.getAttribute('name') === atom.anchor.getAttribute('name') &&
-          other.group === group);
+          other.group === group && other.choiceGroup === atom.choiceGroup);
       } else if (ariaGroup) {
         members = atoms.filter((other) => sameChoice(other) && other.group === group && (!other.nativeGroup || (field.type === 'radio' && !other.field.name)));
+      } else if (choice && atom.choiceGroup) {
+        members = atoms.filter((other) => sameChoice(other) && other.choiceGroup === atom.choiceGroup && compatibleName(other));
+      } else if (choice && atom.choiceBox) {
+        members = atoms.filter((other) => sameChoice(other) && other.choiceBox === atom.choiceBox && compatibleName(other));
       }
       if (!members.includes(atom)) members = [atom];
       for (const member of members) consumed.add(member);
-      const asQuestion = members.length > 1 || (field.type === 'radio' && !!group);
-      if (!asQuestion) { fields.push(field); fieldAnchors.push(atom.anchor); continue; }
+      const asQuestion = members.length > 1 || (field.type === 'radio' && !!(group || atom.choiceGroup));
+      if (!asQuestion) { fields.push(field); fieldAnchors.push(atom.choiceShell || atom.anchor); continue; }
       const sharedGroup = group && members.every((member) => member.group === group) ? group : null;
-      const explicit = sharedGroup && explicitLabel(sharedGroup);
-      const heading = groupLabel(sharedGroup);
-      fields.push({
+      const sharedContainer = sharedGroup ||
+        (atom.pillGroup && members.every((member) => member.pillGroup === atom.pillGroup) ? atom.pillGroup : null) ||
+        (atom.choiceGroup && members.every((member) => member.choiceGroup === atom.choiceGroup) ? atom.choiceGroup : null) ||
+        (atom.choiceBox && members.every((member) => member.choiceBox === atom.choiceBox) ? atom.choiceBox : null);
+      const explicit = sharedContainer && explicitLabel(sharedContainer);
+      const heading = groupLabel(sharedContainer);
+      const visualNode = !atom.choiceRow && !atom.pillGroup && !explicit && !heading && sharedContainer ? rowLabelFor(sharedContainer, members) : null;
+      const visualTitle = caption(visualNode);
+      const resolvedLabel = atom.choiceRow || atom.pillGroup ? {} :
+        explicit ? { ...explicit, label: clean(explicit.label) || explicit.label } :
+        heading ? { label: heading, label_source: 'group', confidence: 0.91 } :
+        visualTitle ? { label: visualTitle, label_source: 'visual_label', confidence: 0.91 } :
+        { label: null, label_source: 'unidentified', confidence: 0 };
+      const groupRequired = !!visualNode?.matches('.required,.is-required,.ant-form-item-required') ||
+        !!visualNode?.querySelector('.required,.ant-form-item-required') ||
+        !!sharedContainer?.matches('[aria-required="true"],.ant-form-item-has-required,.el-form-item.is-required,[data-required="true"]') ||
+        (!atom.choiceRow && /^[*＊]|[*＊]$|[（(]必填[）)]/.test(text(visualNode) || ''));
+      const mergedField = {
         ...field,
-        ...(atom.choiceRow ? {} : explicit || { label: heading, label_source: heading ? 'group' : 'unidentified', confidence: heading ? 0.91 : 0 }),
-        group: atom.choiceRow ? field.group : heading, required: members.some((member) => member.field.required),
+        ...resolvedLabel,
+        group: atom.choiceRow ? field.group : (heading || field.group),
+        required: groupRequired || members.some((member) => member.field.required),
         name: members.every((member) => member.field.name === field.name) ? field.name : null,
         id: members.length === 1 ? field.id : null, placeholder: null,
-        locator: sharedGroup ? locator(sharedGroup, field.locator.steps.slice(0, -1)) : field.locator,
+        locator: sharedContainer ? locator(sharedContainer, field.locator.steps.slice(0, -1)) : field.locator,
         options: members.flatMap((member) => member.field.options),
-      });
-      fieldAnchors.push(sharedGroup || atom.anchor);
+      };
+      if (isPrivate(mergedField.label, mergedField.group)) {
+        anchors.pop();
+        continue;
+      }
+      fields.push(mergedField);
+      fieldAnchors.push(sharedContainer || atom.choiceShell || atom.anchor);
       if (members.some((member) => !member.field.options.length)) warnings.add('有单选或多选选项缺少可识别的标签。');
     }
     return fields.map((field, index) => ({ field_key: `field_${String(index + 1).padStart(3, '0')}`, ...field }));
@@ -559,21 +745,42 @@
   const scopePaths = new Map();
   scanScope(document);
   if(scopes.some(scope=>scope.querySelector('details:not([open]) input,[hidden] input:not([type=hidden]),[aria-hidden=true] textarea,[aria-hidden=true] select'))) warnings.add('仍有隐藏或条件字段，显示后请重新识别。');
-  const fields = globalThis.applyMateUnderstandFields
-    ? globalThis.applyMateUnderstandFields(mergeFields())
-    : mergeFields();
+  const merged = mergeFields();
+  let exportedMenuBudget = 2500;
+  for (const [i,field] of merged.entries()) {
+    const proof = globalThis.applyMateAddedOwner?.(anchors[i]);
+    if (proof && field.group?.replace(/ \d+$/, '') !== proof.group) field.group = proof.group;
+    if (field.type === 'combobox' && !field.options.length) {
+      const observed = globalThis.applyMateDropdownResults?.get(anchors[i]);
+      if (observed && observed.complete && observed.type === field.type && observed.label === field.label &&
+          observed.group === field.group && Array.isArray(observed.options) && observed.options.length) {
+        const seen = new Set();
+        const exported = [];
+        for (const raw of observed.options) {
+          const textVal = cleanOptionText(raw);
+          if (textVal && !seen.has(textVal)) { seen.add(textVal); exported.push({ label: textVal }); }
+        }
+        if (exported.length && exported.length <= 250 && exportedMenuBudget >= exported.length) {
+          field.options = exported;
+          exportedMenuBudget -= exported.length;
+        }
+      }
+    }
+  }
+  const fields = globalThis.applyMateUnderstandFields ? globalThis.applyMateUnderstandFields(merged) : merged;
+  if (anchors.some(n=>componentInfo.has(n))) warnings.add('标有“仅查看”的组件可以定位，不会发送到桌面或自动填写。');
   const page = pageInfo();
   const required = fields.filter((field) => field.required).length;
   /** @type {ScanResult} */
   const result = { page, fields, summary: { total: fields.length, required, optional: fields.length - required,
     unidentified: fields.filter((field) => !field.label).length }, warnings: [...warnings] };
   // Keep node identity private to this extension's isolated world. No answers are read by the scanner.
-  if (recheck) return {result, atoms, scopes, moduleRoots, anchors, fieldAnchors, visible, text, isPrivate, omitted, campusNames};
-  // The map is a local read-only view. Never put its headings or candidates in a fill plan.
-  globalThis.applyMateReadMap = () => globalThis.applyMateBuildMap({
+  const readMap = capture => globalThis.applyMateBuildMap({capture,componentInfo,
     scopes, moduleRoots, campusNames, fields, anchors, fieldAnchors, visible, caption, isPrivate, possibleAnswer, disabled,
     locate: el => locator(el,scopePaths.get(el.getRootNode())),
   });
+  if (recheck) return {result, atoms, scopes, moduleRoots, anchors, fieldAnchors, visible, text, isPrivate, omitted, campusNames, componentInfo, readMap};
+  globalThis.applyMateReadMap = readMap;
   globalThis.applyMateReview={titles:Object.fromEntries(campusNames),manual};
   globalThis.applyMateModuleTitles=[...new Set(moduleRoots.values())];
   globalThis.applyMateInspect = () => inspect(true);
@@ -584,7 +791,7 @@
   globalThis.applyMateEdits = edited;
   const abort = new AbortController();
   for (const atom of atoms) {
-    const mark = event => { if (event.isTrusted) edited.add(atom.anchor); };
+    const mark = event => { if (event.isTrusted && globalThis.applyMateOwnWrite !== atom.anchor) edited.add(atom.anchor); };
     for (const name of ['input','change']) atom.anchor.addEventListener(name, mark, {capture:true,signal:abort.signal});
   }
   globalThis.applyMateRelease = () => { abort.abort(); delete globalThis.applyMateUndo; };
@@ -612,7 +819,7 @@
         const a = original.get(key), b = current.get(key);
         return a && a.anchor===b?.anchor && a.owner===b.owner ? a.anchor : null;
       });
-      if(elements.every(Boolean)) targets.set(field.field_key,{field,elements,edited});
+      if(elements.every(Boolean)) targets.set(field.field_key,{field,elements,edited,reviewOnly:elements.some(el=>componentInfo.has(el) || fresh.componentInfo.has(el))});
     }
     if (!partial && (targets.size!==fields.length || fresh.result.fields.length!==fields.length)) return null;
     return targets;

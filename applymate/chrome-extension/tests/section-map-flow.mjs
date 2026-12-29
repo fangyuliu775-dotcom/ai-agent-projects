@@ -9,10 +9,10 @@ export async function verifySectionMap({navigate,web,ui,press,text,wait,pass}) {
   }
   async function scan() {
     const rev=await ui('revision')
-    await press('#scan-only')
+    await ui('scan().then(()=>true)')
     await wait(()=>ui(`revision>${rev} && !scanning`),'只读扫描结束')
     assert.notEqual(await text('#status'),'识别失败')
-    const result=await ui('surveyResult(lastResult)')
+    const result=await ui('({...lastResult,page_map:pageMap})')
     assert.ok(result)
     assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|银行卡/)
     assert.equal(await ui('"page_map" in lastResult'),false,'桌面协议不包含只读结构')
@@ -33,6 +33,16 @@ export async function verifySectionMap({navigate,web,ui,press,text,wait,pass}) {
   assert.equal(first.field_catalog.length,4)
   const attachments=first.field_catalog.filter(f=>f.section_id===first.sections[1].section_id)
   assert.deepEqual(attachments.map(f=>f.compound?.kind),['attachment'])
+  assert.equal(await ui('document.querySelectorAll("#scan-only,#scan-smart,#copy,#manual,#json,#rescan").length'),0)
+  assert.deepEqual(await ui('[...document.querySelectorAll(".intro button")].map(b=>b.id)'),['scan','scan-v2','scan-resume'])
+  await press('.scan-group:nth-child(4) .module-toggle')
+  await press('.scan-group:nth-child(4) .module-actions button')
+  await wait(async()=>/已定位/.test(await text('.scan-group:nth-child(4) .module-actions button')),'定位到真实栏目')
+  assert.equal(await web('document.querySelector("#edu").getAnimations().length>0'),true)
+  await press('.scan-group:nth-child(4) summary')
+  await press('.scan-group:nth-child(4) .field-body button')
+  await wait(async()=>/已定位/.test(await text('.scan-group:nth-child(4) .field-body button')),'定位到原字段')
+  pass('单一扫描入口与补齐分开，栏目和字段均可定位，未触发网页点击')
   assert.match(await text('#coverage'),/12 个栏目 · 8 个添加候选/)
   assert.ok(first.sections.flatMap(s=>s.actions).every(a=>!a.executed && a.authorization==='not_evaluated'))
   assert.deepEqual(first.sections.map(s=>s.actions.length),[0,0,0,1,1,1,1,1,1,1,1,0])
@@ -53,6 +63,13 @@ export async function verifySectionMap({navigate,web,ui,press,text,wait,pass}) {
   assert.deepEqual(s[1].instances[0].field_keys,[byName['研究课题']]);assert.deepEqual(s[3].instances[0].field_keys,[byName['实验方法']])
   assert.deepEqual([s[4].state,s[7].state,s[8].state],['collapsed','collapsed','collapsed'])
   assert.equal(s[5].section_type,'other');assert.equal(s[6].section_type,'education')
+  await press('.scan-group:nth-child(4) .module-toggle')
+  await press('.scan-group:nth-child(4) .module-actions button')
+  await wait(async()=>/已定位/.test(await text('.scan-group:nth-child(4) .module-actions button')),'定位第二个同名栏目')
+  assert.deepEqual(await web('[...document.querySelectorAll("h3")].map(n=>n.parentElement.getAnimations().length>0)'),[false,true])
+  await web('document.querySelectorAll("h3")[1].parentElement.remove()')
+  await press('.scan-group:nth-child(4) .module-actions button')
+  await wait(async()=>/目标已变化/.test(await text('.scan-group:nth-child(4) .module-actions button')),'旧目标失效')
   assert.equal(await web('window.changes'),0)
   pass('01-02/03/04/05/07/09：同名子栏目不合并、折叠和空栏保留、未知和英文标题、排除导航广告与隐私')
   // A SPA without form tags, semantic headings or usable navigation links.
@@ -70,13 +87,11 @@ export async function verifySectionMap({navigate,web,ui,press,text,wait,pass}) {
   assert.deepEqual(titles(wrapped),['项目经历','创新与设计'])
   assert.equal(wrapped.sections[0].instances.length,1)
   assert.equal(wrapped.sections[1].state,'collapsed')
-  // Generic career sites may use labels that are not in the small identity
-  // dictionary. Once the section title itself is verified, those fields must
-  // still remain under that section after the full "重新识别" pass.
   await open('generic-fields.html')
-  await press('#scan')
-  await wait(()=>ui('!scanning'),'通用栏目重新识别')
-  assert.match(await text('#status'),/识别完成/)
+  const generic=await scan()
+  assert.deepEqual(await scan(),generic)
+  assert.equal(generic.sections[0].original_title,'项目经历')
+  assert.deepEqual(generic.sections[0].instances[0].field_keys,generic.field_catalog.map(f=>f.field_id))
   assert.equal(await ui('lastResult.fields.length'),2)
   assert.deepEqual(await ui('lastResult.fields.map(f=>[f.label,f.group])'),[
     ['成果标题','项目经历'],['职责概述','项目经历'],

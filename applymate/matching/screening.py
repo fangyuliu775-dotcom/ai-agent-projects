@@ -20,12 +20,14 @@ def screen(fields: list[ScanField]) -> tuple[list[ScanField], Screening]:
         if not label or label in {'未识别字段', '未识别', '无法识别'}:
             unknown += 1
             continue
-        signature = (label, normalized(field.group), field.type,
+        signature = (label, normalized(field.group), field.type, field.multiple, field.entry_index,
                      tuple(sorted({normalized(o.label) for o in field.options})), tuple(sorted(field.accept or [])))
         # Require a shared identity or locator. Same-named rows can be different experiences.
         identities = [('locator', tuple((s.kind, s.selector) for s in field.locator.steps))]
         # Recruiters reuse the same name/id in every row of repeatable sections.
         repeatable = re.search(r'教育|学历|项目|工作经历|实习|竞赛|赛事|比赛|competition|奖项|获奖|证书|education|project|employment|internship|experience|award', normalized(field.group))
+        # Distinct dropdowns may share names/IDs even outside a named repeatable section.
+        repeatable = repeatable or field.type in {'select','combobox','listbox','date','month'}
         if field.id and not repeatable:
             identities.append(('id', field.id))
         if field.name and not repeatable and '[]' not in field.name:

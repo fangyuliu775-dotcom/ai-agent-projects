@@ -4,10 +4,10 @@ export async function verifyFieldCatalog({navigate,web,ui,press,text,wait,pass})
   await navigate('/form.html')
   await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState===\"complete\"'),'打开字段组件测试页')
   const rev=await ui('revision')
-  await press('#scan-only')
+  await ui('scan().then(()=>true)')
   await wait(()=>ui(`revision>${rev} && !scanning`),'阶段 02 扫描完成')
   assert.equal(await text('#status'),'识别完成')
-  const result=await ui('surveyResult(lastResult)')
+  const result=await ui('({...lastResult,page_map:pageMap})')
   const map=result.page_map
   assert.ok(map?.field_catalog)
   assert.equal(map.field_catalog.length,result.fields.length)
@@ -36,8 +36,8 @@ export async function verifyFieldCatalog({navigate,web,ui,press,text,wait,pass})
 
   await navigate('/tencent-campus.html')
   await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState===\"complete\"'),'打开复合字段测试页')
-  const qqRev=await ui('revision');await press('#scan-only');await wait(()=>ui(`revision>${qqRev} && !scanning`),'复合字段扫描')
-  const qq=await ui('surveyResult(lastResult)');const qmap=qq.page_map
+  const qqRev=await ui('revision');await ui('scan().then(()=>true)');await wait(()=>ui(`revision>${qqRev} && !scanning`),'复合字段扫描')
+  const qq=await ui('({...lastResult,page_map:pageMap})');const qmap=qq.page_map
   assert.equal(qmap.field_catalog.length,qq.fields.length)
   const starts=qmap.field_catalog.filter(f=>f.compound?.kind==='date_range')
   assert.equal(starts.length,10)
@@ -52,8 +52,8 @@ export async function verifyFieldCatalog({navigate,web,ui,press,text,wait,pass})
   await navigate('/field-catalog.html')
   await wait(async()=>await text('#status')==='等待识别' && await web('document.readyState==="complete"'),'打开字段金标准页')
   async function read() {
-    const id=await ui('revision');await press('#scan-only');await wait(()=>ui(`revision>${id} && !scanning`),'只读字段核对')
-    const r=await ui('surveyResult(lastResult)');assert.ok(r?.page_map)
+    const id=await ui('revision');await ui('scan().then(()=>true)');await wait(()=>ui(`revision>${id} && !scanning`),'只读字段核对')
+    const r=await ui('({...lastResult,page_map:pageMap})');assert.ok(r?.page_map)
     assert.doesNotMatch(JSON.stringify(r),/PRIVATE_|验证码|登录密码/)
     return r
   }

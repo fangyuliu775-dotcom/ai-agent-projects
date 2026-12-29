@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>职位：AI 产品经理 | 公司：星途科技</title>
+  <style>
+    body { font: 15px/1.6 system-ui, sans-serif; max-width: 780px; margin: 24px auto; padding: 0 16px; }
+    section { border: 1px solid #d9d6e5; border-radius: 8px; padding: 14px 18px; margin: 14px 0; }
+    .ant-form-item, .el-form-item { display: flex; align-items: flex-start; gap: 14px; margin: 12px 0; }
+    .ant-form-item-label, .el-form-item__label { width: 140px; flex: none; font-weight: 500; }
+    .ant-form-item-required::before { content: "* "; color: #d93025; }
+    .ant-radio-group, .el-checkbox-group, .pill-group { display: flex; flex-wrap: wrap; gap: 10px; }
+    .ant-radio-wrapper, .el-checkbox { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid #ccc; border-radius: 6px; cursor: pointer; }
+    .ant-radio-input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .el-checkbox__original { display: none; }
+    .sr-only-chk { position: absolute; clip: rect(0, 0, 0, 0); width: 1px; height: 1px; }
+    .ant-switch, .el-switch { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid #888; border-radius: 12px; cursor: pointer; background: #eee; }
+    .ant-switch[aria-checked="true"], .el-switch[aria-checked="true"] { background: #6b4ce6; color: #fff; }
+    .el-switch__input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .pill-btn { padding: 4px 12px; border: 1px solid #999; border-radius: 16px; background: #fff; cursor: pointer; }
+    .pill-btn[aria-pressed="true"] { background: #6b4ce6; color: #fff; border-color: #6b4ce6; }
+    .ant-select, .el-select { position: relative; min-width: 220px; border: 1px solid #aaa; border-radius: 6px; background: #fff; }
+    .ant-select-selector, .el-select__wrapper { padding: 6px 10px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 22px; }
+    .ant-select-selection-search-input { border: none; outline: none; width: 4px; background: transparent; pointer-events: none; }
+    .el-input__inner { border: none; outline: none; width: 100%; background: transparent; cursor: pointer; }
+    .ant-select-dropdown, .el-select-dropdown { position: fixed; right: 16px; width: 220px; background: #fff; border: 1px solid #888; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.15); z-index: 20; }
+    .rc-virtual-list-holder, .el-scrollbar__wrap { max-height: 150px; overflow-y: auto; }
+    .ant-select-item-option, .el-select-dropdown__item { padding: 6px 10px; cursor: pointer; height: 24px; box-sizing: border-box; }
+    .ant-select-item-option-selected, .el-select-dropdown__item.is-selected { background: #efeaff; font-weight: 600; }
+    .ant-select-selection-item { display: inline-block; padding: 1px 6px; background: #efeaff; border-radius: 4px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div role="toolbar" aria-label="格式工具栏">
+    <button type="button" aria-pressed="false" data-bad>加粗</button>
+    <button type="button" aria-pressed="false" data-bad>斜体</button>
+  </div>
+  <form>
+    <section>
+      <h2>基本选择</h2>
+
+      <!-- 1. AntD-style opacity:0 unnamed radio group -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label class="ant-form-item-required">性别</label></div>
+        <div class="ant-form-item-control">
+          <div class="ant-radio-group" id="gender-group">
+            <label class="ant-radio-wrapper"><span class="ant-radio"><input type="radio" class="ant-radio-input" value="PRIVATE_M"></span><span>男</span></label>
+            <label class="ant-radio-wrapper"><span class="ant-radio"><input type="radio" class="ant-radio-input" value="PRIVATE_F"></span><span>女</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Element-style display:none unnamed checkbox group -->
+      <div class="el-form-item">
+        <label class="el-form-item__label">意向城市</label>
+        <div class="el-form-item__content">
+          <div class="el-checkbox-group" id="city-group">
+            <label class="el-checkbox"><span class="el-checkbox__input"><input type="checkbox" class="el-checkbox__original" value="bj"></span><span class="el-checkbox__label">北京</span></label>
+            <label class="el-checkbox"><span class="el-checkbox__input"><input type="checkbox" class="el-checkbox__original" value="sh"></span><span class="el-checkbox__label">上海</span></label>
+            <label class="el-checkbox"><span class="el-checkbox__input"><input type="checkbox" class="el-checkbox__original" value="sz"></span><span class="el-checkbox__label">深圳</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Clipped standalone checkbox linked via label[for] -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>是否接受调剂</label></div>
+        <div class="ant-form-item-control">
+          <input type="checkbox" id="reloc-chk" class="sr-only-chk">
+          <label for="reloc-chk" class="ant-checkbox-wrapper">是</label>
+        </div>
+      </div>
+
+      <!-- 4a. AntD button role="switch" (inner state text must never leak) -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>是否需要实习转正</label></div>
+        <div class="ant-form-item-control">
+          <button type="button" role="switch" aria-checked="false" class="ant-switch" id="sw-intern"><span>PRIVATE_OFF</span></button>
+        </div>
+      </div>
+
+      <!-- 4b. Element div role="switch" wrapping hidden native checkbox (must not duplicate) -->
+      <div class="el-form-item">
+        <label class="el-form-item__label">是否服从岗位分配</label>
+        <div class="el-form-item__content">
+          <div role="switch" aria-checked="false" class="el-switch" id="sw-assign" tabindex="0">
+            <input type="checkbox" class="el-switch__input">
+            <span class="el-switch__core"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5a. Single-select pill button group -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label class="ant-form-item-required">期望工作性质</label></div>
+        <div class="ant-form-item-control">
+          <div class="pill-group" role="group" id="pill-single">
+            <button type="button" class="pill-btn" aria-pressed="false">全职</button>
+            <button type="button" class="pill-btn" aria-pressed="false">实习</button>
+            <button type="button" class="pill-btn" aria-pressed="false">兼职</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5b. Multi-select pill button group -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>熟悉方向</label></div>
+        <div class="ant-form-item-control">
+          <div class="pill-group" role="group" aria-multiselectable="true" id="pill-multi">
+            <button type="button" class="pill-btn" aria-pressed="false">前端</button>
+            <button type="button" class="pill-btn" aria-pressed="false">后端</button>
+            <button type="button" class="pill-btn" aria-pressed="false">算法</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Negative traps: single toggle, action buttons, hidden radio, private radio -->
+      <div><button type="button" aria-pressed="false" data-bad>展开高级选项</button></div>
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>操作栏</label></div>
+        <div class="pill-group"><button type="button" aria-pressed="false" data-bad>提交</button><button type="button" aria-pressed="false" data-bad>取消</button></div>
+      </div>
+      <div style="display:none">
+        <div class="ant-form-item"><div class="ant-form-item-label"><label>隐藏单选</label></div><div class="ant-radio-group"><label class="ant-radio-wrapper"><input type="radio" class="ant-radio-input"><span>隐藏甲</span></label></div></div>
+      </div>
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>银行卡类型</label></div>
+        <div class="ant-radio-group"><label class="ant-radio-wrapper"><input type="radio" class="ant-radio-input"><span>储蓄卡</span></label><label class="ant-radio-wrapper"><input type="radio" class="ant-radio-input"><span>信用卡</span></label></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>下拉扩展测试</h2>
+
+      <!-- 6. AntD v5 Select with internal input[type=search][aria-autocomplete=list], 0x0 a11y stub, outside-click close -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label class="ant-form-item-required">最高学历</label></div>
+        <div class="ant-select ant-select-single" id="antd-degree">
+          <div class="ant-select-selector">
+            <span class="ant-select-selection-search">
+              <input type="search" role="combobox" aria-autocomplete="list" aria-controls="rc_select_0_list" aria-expanded="false" readonly class="ant-select-selection-search-input">
+            </span>
+            <span class="ant-select-selection-placeholder">请选择</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 7. Element virtual-scroll Select without aria-controls (40 items, 6 visible at a time) -->
+      <div class="el-form-item">
+        <label class="el-form-item__label">毕业专业类</label>
+        <div class="el-select" id="el-major">
+          <div class="el-select__wrapper">
+            <input type="text" readonly class="el-input__inner" placeholder="请选择">
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. Over-250 boundary AntD Select (280 virtualized items -> preview 250, lastResult options=[]) -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>毕业院校</label></div>
+        <div class="ant-select ant-select-single ant-select-show-search" id="antd-school">
+          <div class="ant-select-selector">
+            <span class="ant-select-selection-search">
+              <input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" class="ant-select-selection-search-input">
+            </span>
+            <span class="ant-select-selection-placeholder">请搜索学校</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9. Multi-select AntD dropdown -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>掌握语言</label></div>
+        <div class="ant-select ant-select-multiple" id="antd-lang">
+          <div class="ant-select-selector">
+            <div class="ant-select-selection-overflow"></div>
+            <span class="ant-select-selection-search">
+              <input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" readonly class="ant-select-selection-search-input">
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10a. Stubborn unclosable dropdown (must warn but NOT abort #10b!) -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>血型</label></div>
+        <div class="ant-select ant-select-single" id="stubborn-blood">
+          <div class="ant-select-selector"><span class="ant-select-selection-placeholder">请选择</span></div>
+        </div>
+      </div>
+
+      <!-- 10b. Normal dropdown after stubborn one -->
+      <div class="ant-form-item">
+        <div class="ant-form-item-label"><label>婚姻状况</label></div>
+        <div class="ant-select ant-select-single" id="normal-marital">
+          <div class="ant-select-selector"><span class="ant-select-selection-placeholder">请选择</span></div>
+        </div>
+      </div>
+    </section>
+  </form>
+
+  <script>
+    window.forbidden = 0;
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('[data-bad]')) window.forbidden++;
+    }, true);
+
+    // Unnamed AntD radio exclusivity simulation (React Radio.Group behavior)
+    const genderRadios = [...document.querySelectorAll('#gender-group input[type=radio]')];
+    genderRadios.forEach((radio) => {
+      radio.addEventListener('change', () => {
+        if (radio.checked) genderRadios.forEach((other) => { if (other !== radio) other.checked = false; });
+      });
+    });
+
+    // Switches
+    const swIntern = document.getElementById('sw-intern');
+    swIntern.onclick = () => {
+      const next = swIntern.getAttribute('aria-checked') !== 'true';
+      swIntern.setAttribute('aria-checked', String(next));
+      swIntern.firstElementChild.textContent = next ? 'PRIVATE_ON' : 'PRIVATE_OFF';
+    };
+    const swAssign = document.getElementById('sw-assign');
+    swAssign.onclick = () => {
+      const next = swAssign.getAttribute('aria-checked') !== 'true';
+      swAssign.setAttribute('aria-checked', String(next));
+      swAssign.querySelector('input').checked = next;
+    };
+
+    // Pills
+    document.querySelectorAll('#pill-single .pill-btn').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('#pill-single .pill-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      };
+    });
+    document.querySelectorAll('#pill-multi .pill-btn').forEach((btn) => {
+      btn.onclick = () => {
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
+      };
+    });
+
+    // Dropdown portal helpers
+    const portals = new Map();
+    function closePortal(id) {
+      const info = portals.get(id);
+      if (!info) return;
+      info.popup.remove();
+      info.el.classList.remove('ant-select-open');
+      info.el.querySelector('[aria-expanded]')?.setAttribute('aria-expanded', 'false');
+      portals.delete(id);
+    }
+
+    // Outside click closes portals that support outside-click (NOT stubborn-blood!)
+    document.addEventListener('click', (e) => {
+      for (const [id, info] of [...portals.entries()]) {
+        if (info.stubborn) continue;
+        if (info.el.contains(e.target) || info.popup.contains(e.target)) continue;
+        closePortal(id);
+      }
+    });
+
+    // 6. AntD v5 Degree select (outside-click close only, 0x0 a11y stub + 8 real options)
+    (() => {
+      const el = document.getElementById('antd-degree');
+      const items = ['高中', '大专', '本科', '硕士', '博士', 'MBA', 'EMBA', '其他'];
+      el.querySelector('.ant-select-selector').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('antd-degree')) return;
+        el.classList.add('ant-select-open');
+        el.querySelector('input').setAttribute('aria-expanded', 'true');
+        const popup = document.createElement('div');
+        popup.className = 'ant-select-dropdown';
+        popup.style.top = '40px';
+        popup.innerHTML =
+          '<div role="listbox" id="rc_select_0_list" style="height:0;width:0;overflow:hidden"><div role="option" aria-label="高中">高中</div><div role="option" aria-label="大专">大专</div></div>' +
+          '<div class="rc-virtual-list"><div class="rc-virtual-list-holder"><div class="rc-virtual-list-holder-inner">' +
+          items.map((x) => `<div class="ant-select-item ant-select-item-option" title="${x}"><div class="ant-select-item-option-content">${x}</div></div>`).join('') +
+          '</div></div></div>';
+        popup.addEventListener('click', (ev) => {
+          const opt = ev.target.closest('.ant-select-item-option');
+          if (!opt) return;
+          const text = opt.textContent.trim();
+          el.querySelector('.ant-select-selection-placeholder')?.remove();
+          let sel = el.querySelector('.ant-select-selection-item');
+          if (!sel) { sel = document.createElement('span'); sel.className = 'ant-select-selection-item'; el.querySelector('.ant-select-selector').append(sel); }
+          sel.textContent = text;
+          closePortal('antd-degree');
+        });
+        document.body.append(popup);
+        portals.set('antd-degree', { el, popup, stubborn: false });
+      });
+    })();
+
+    // 7. Element virtual-scroll select (40 items, 6 rendered per viewport, no aria-controls)
+    (() => {
+      const el = document.getElementById('el-major');
+      const items = Array.from({ length: 40 }, (_, i) => `专业${String(i + 1).padStart(2, '0')}`);
+      const rowH = 24;
+      el.querySelector('.el-select__wrapper').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('el-major')) return;
+        const popup = document.createElement('div');
+        popup.className = 'el-select-dropdown';
+        popup.style.top = '220px';
+        const wrap = document.createElement('div');
+        wrap.className = 'el-scrollbar__wrap';
+        wrap.style.height = '144px';
+        const spacer = document.createElement('div');
+        spacer.style.position = 'relative';
+        spacer.style.height = `${items.length * rowH}px`;
+        const viewport = document.createElement('div');
+        viewport.style.position = 'absolute';
+        viewport.style.left = '0';
+        viewport.style.right = '0';
+        spacer.append(viewport);
+        wrap.append(spacer);
+        popup.append(wrap);
+        function render() {
+          const start = Math.max(0, Math.floor(wrap.scrollTop / rowH));
+          const slice = items.slice(start, start + 6);
+          viewport.style.top = `${start * rowH}px`;
+          viewport.innerHTML = slice.map((x) => `<div class="el-select-dropdown__item">${x}</div>`).join('');
+        }
+        wrap.addEventListener('scroll', render);
+        popup.addEventListener('click', (ev) => {
+          const opt = ev.target.closest('.el-select-dropdown__item');
+          if (!opt) return;
+          el.querySelector('.el-input__inner').value = opt.textContent.trim();
+          closePortal('el-major');
+        });
+        render();
+        document.body.append(popup);
+        portals.set('el-major', { el, popup, stubborn: false });
+      });
+    })();
+
+    // 8. Over-250 virtualized AntD select (280 items)
+    (() => {
+      const el = document.getElementById('antd-school');
+      const items = Array.from({ length: 280 }, (_, i) => `大学${String(i + 1).padStart(3, '0')}`);
+      const rowH = 24;
+      el.querySelector('.ant-select-selector').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('antd-school')) return;
+        el.classList.add('ant-select-open');
+        el.querySelector('input').setAttribute('aria-expanded', 'true');
+        const popup = document.createElement('div');
+        popup.className = 'ant-select-dropdown';
+        popup.style.top = '380px';
+        const holder = document.createElement('div');
+        holder.className = 'rc-virtual-list-holder';
+        holder.style.height = '144px';
+        const spacer = document.createElement('div');
+        spacer.style.position = 'relative';
+        spacer.style.height = `${items.length * rowH}px`;
+        const viewport = document.createElement('div');
+        viewport.style.position = 'absolute';
+        viewport.style.left = '0';
+        viewport.style.right = '0';
+        spacer.append(viewport);
+        holder.append(spacer);
+        popup.append(holder);
+        function render() {
+          const start = Math.max(0, Math.floor(holder.scrollTop / rowH));
+          const slice = items.slice(start, start + 12);
+          viewport.style.top = `${start * rowH}px`;
+          viewport.innerHTML = slice.map((x) => `<div class="ant-select-item-option">${x}</div>`).join('');
+        }
+        holder.addEventListener('scroll', render);
+        render();
+        document.body.append(popup);
+        portals.set('antd-school', { el, popup, stubborn: false });
+      });
+    })();
+
+    // 9. Multi-select AntD dropdown
+    (() => {
+      const el = document.getElementById('antd-lang');
+      const items = ['中文', '英语', '日语', '法语'];
+      const chosen = new Set();
+      function syncTags() {
+        const box = el.querySelector('.ant-select-selection-overflow');
+        box.innerHTML = [...chosen].map((x) => `<span class="ant-select-selection-item">${x}</span>`).join('');
+      }
+      el.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePortal('antd-lang'); });
+      el.querySelector('.ant-select-selector').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('antd-lang')) return;
+        el.classList.add('ant-select-open');
+        el.querySelector('input').setAttribute('aria-expanded', 'true');
+        const popup = document.createElement('div');
+        popup.className = 'ant-select-dropdown';
+        popup.style.top = '540px';
+        popup.innerHTML = items.map((x) => `<div class="ant-select-item-option${chosen.has(x) ? ' ant-select-item-option-selected' : ''}" aria-selected="${chosen.has(x)}">${x}</div>`).join('');
+        popup.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const opt = ev.target.closest('.ant-select-item-option');
+          if (!opt) return;
+          const text = opt.textContent.trim();
+          if (chosen.has(text)) chosen.delete(text); else chosen.add(text);
+          opt.classList.toggle('ant-select-item-option-selected', chosen.has(text));
+          opt.setAttribute('aria-selected', String(chosen.has(text)));
+          syncTags();
+        });
+        document.body.append(popup);
+        portals.set('antd-lang', { el, popup, stubborn: false });
+      });
+    })();
+
+    // 10a. Stubborn unclosable dropdown (positioned far right so it does not overlap #normal-marital)
+    (() => {
+      const el = document.getElementById('stubborn-blood');
+      const items = ['A型', 'B型', 'O型', 'AB型'];
+      el.querySelector('.ant-select-selector').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('stubborn-blood')) return;
+        el.classList.add('ant-select-open');
+        const popup = document.createElement('div');
+        popup.className = 'ant-select-dropdown';
+        popup.style.top = '12px';
+        popup.style.right = '12px';
+        popup.innerHTML = items.map((x) => `<div class="ant-select-item-option">${x}</div>`).join('');
+        document.body.append(popup);
+        portals.set('stubborn-blood', { el, popup, stubborn: true });
+      });
+    })();
+
+    // 10b. Normal dropdown after stubborn one
+    (() => {
+      const el = document.getElementById('normal-marital');
+      const items = ['未婚', '已婚'];
+      el.querySelector('.ant-select-selector').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (portals.has('normal-marital')) return;
+        el.classList.add('ant-select-open');
+        const popup = document.createElement('div');
+        popup.className = 'ant-select-dropdown';
+        popup.style.top = '180px';
+        popup.style.right = '12px';
+        popup.innerHTML = items.map((x) => `<div class="ant-select-item-option">${x}</div>`).join('');
+        document.body.append(popup);
+        portals.set('normal-marital', { el, popup, stubborn: false });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,450 +1,582 @@
-// Stage 1: an explicit, document-scoped structure survey. No resume, model or answer access.
+// Explicit smart scan. All identities and ownership proofs stay in this isolated document.
 ;(() => {
-  const tools = globalThis.applyMateDiscoveryTools
-  const task = globalThis.applyMateTask
-  const url = location.href
-  const live = () => task.live() && location.href === url
-  const canonical = globalThis.applyMateModuleName
-  const boundary = '.send_list > li.send_box,section,fieldset,details,[role=tabpanel],[data-section],.form-section,.resume-form-group,[class*=module i],form > div'
-  const field = 'input:not([type=hidden]),textarea,select,[role=combobox],[role=radio],[role=checkbox],[contenteditable=true]'
-  const risky = /删除|撤回|移除|保存|提交|下一步|申请|上传|下载|授权|签署|隐私|同意|支付|确认|取消|清空|投递|登录|注册|发送|发布|绑定|delete|save|remove|submit|apply|upload|agree|sign|send|reset|checkout|withdraw|next|cancel/i
-  const {evidence,addLabel}=globalThis.applyMateEntrances
-  const restricted=/简历附件|附件简历|照片|头像|文件|账号绑定|银行卡|联系人授权|协议|声明|承诺|条款|授权|隐私|验证|签名|推荐码|简历解析|导入|登录|账户|申请信息|基本信息|attachments?|consent|signature|payment|password|privacy/i
-  const excluded = `${tools.rowSelector},a,nav,[role=link],[role=menu],[role=dialog],dialog,[role=option],label,[contenteditable],[role=combobox],[role=listbox],[role=switch],[role=checkbox],[role=radio],[aria-haspopup],:disabled,[aria-disabled=true],[formaction],[formtarget],[href],[data-href],[download],button[type=submit],button[type=reset],.is-disabled,.form-item,.ant-form-item,[class*=upload i],[class*=delete i],[class*=remove i],[class*=attach i]`
-  const titleOf = (value, scan) => {
-    const s = value?.trim().replace(/^[*＊\s]+|[：:*＊\s]+$/g,'').replace(/\s*[（(]\d+[）)]$/,'').replace(/^(?:展开|显示)\s*/, '')
-    if (!s || s.length > 28 || (!canonical(s) && scan.isPrivate(s)) || /^(?:更多|添加|新增|收起|更多信息|更多内容|填写|编辑|展开更多)$/.test(s)) return
-    return canonical(s) || (/^[\p{L}][\p{L} ·、&/（）()-]*$/u.test(s) && !risky.test(s) ? s : undefined)
+  const {safe,restricted,danger,addLabel,benignLabel}=globalThis.applyMateEntrances
+  const state=globalThis.applyMateSurvey ??= {
+    attempts:new Set(), boxes:new WeakSet(), buttons:new WeakSet(), fields:new WeakMap()
   }
-  const namesOf = el => [el.getAttribute('aria-label'), el.title, el.textContent].map(s => s?.trim()).filter(Boolean)
-  // A form component namespace is not a command. Strip only the namespace,
-  // keeping other classes and suffixes such as "submit" or "apply-now" intact.
-  function riskyStyle(node, explicitAdd) {
-    const classes = node.getAttribute('class') || ''
-    if (!risky.test(classes)) return false
-    if (classes === 'send_content' && node.matches('.send_list > li.send_box > div')) return false
-    if (!explicitAdd) return true
-    return [...node.classList].some(name => {
-      const tokens = name.replace(/([a-z\d])([A-Z])/g, '$1-$2').replace(/_/g, '-')
-      const formStyle = /^apply-form-(?:array|list|row|item|card|add|module|section|group)(?:-|$)/i.test(tokens)
-      return risky.test(formStyle ? name.slice('apply'.length) : name)
+  const occupied='.resume-item-preview,[class*=collapsed i],[data-record],[data-row-id],[role=row],[role=listitem],input:not([type=hidden]),textarea,select,[contenteditable=true],[role=textbox],[role=combobox],[role=radio],[role=checkbox],[role=switch],[role=spinbutton],article,[data-repeat-row],[data-experience-row],[data-record-id],.experience-card,.resume-item,.repeat-row,.form-list-item,details:not([open]),[aria-expanded=false],[aria-busy=true],[data-autosave]:not([data-autosave=false]),[data-auto-save]:not([data-auto-save=false])'
+  const compact=s=>s.trim().toLowerCase().replace(/\s+/g,' ')
+  const stem=s=>s.replace(/(?:经历|经验|信息|情况|记录|背景|列表|成果|模块)$/, '')
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+  const actionEvidence=new Set(['wording','plus'])
+  const ownerEvidence=new Set(['dom','target','row','column','inside','nearest'])
+  let session=null
+
+  globalThis.applyMateAddedOwner=node=>{
+    const proof=state.fields.get(node)
+    if (proof?.url!==location.href || !proof.box.isConnected || !proof.root.contains(node)) return
+    if (proof.link && (!proof.box.contains(proof.trigger) || attached(proof.trigger)!==proof.link)) return
+    return proof
+  }
+
+  function sectionGeometry(ctx) {
+    const {rect}=globalThis.applyMateSpatial
+    const scopeIds=new Map()
+    let seq=0
+    const scopeOf=root=>{
+      if (!scopeIds.has(root)) scopeIds.set(root,'s'+(++seq))
+      return scopeIds.get(root)
+    }
+    const sections=ctx.ordered.map(s=>{
+      const {box,anchor,title}=s
+      const heading=box.matches(ctx.heading) ? box :
+        [...box.querySelectorAll(ctx.heading)].find(h=>ctx.visible(h) && ctx.owner(h)===s) ||
+        (anchor!==box && ctx.visible(anchor) && !anchor.closest('nav,[role=navigation]') ? anchor : null)
+      const matched=!heading ? globalThis.applyMateSectionHead?.(box,title,ctx) : null
+      const fallback=!heading && !matched && box.firstElementChild && ctx.visible(box.firstElementChild) &&
+        !box.firstElementChild.matches('input,textarea,select,button,[role=button],[role=combobox]') ? box.firstElementChild : null
+      const head=heading || matched || fallback || (ctx.visible(box) ? box : null)
+      const boxRect=ctx.visible(box)?rect(box):null
+      const heading_rect=head && ctx.visible(head) && head.getRootNode()===box.getRootNode()?rect(head):boxRect
+      return {section_id:s.id, scope_id:scopeOf(box.getRootNode()), rect:boxRect, heading_rect}
+    })
+    return {scopeOf, sections}
+  }
+
+  function normalizeTitle(s,ctx) {
+    return compact(ctx.canonical(s) || (s==='学历'?'教育经历':s))
+  }
+
+  function labelsFor(el) {
+    return [el.textContent,el.title,el.getAttribute('aria-label')].map(s=>s?.trim()).filter(Boolean)
+  }
+
+  function labelsCompatible(labels,plus,title,ctx) {
+    const norm=s=>normalizeTitle(s,ctx)
+    const targetTitle=norm(title)
+    if (!labels.length && !plus) return false
+    if (labels.some(s=>s.length>48 || restricted.test(s) || danger.test(s))) return false
+    const hasAdd=plus || labels.some(s=>addLabel(s,targetTitle,norm,title))
+    if (!hasAdd) return false
+    return labels.every(s=>benignLabel(s,targetTitle,norm,title))
+  }
+
+  function explicitTitleMention(labels,title,ctx) {
+    const norm=s=>normalizeTitle(s,ctx)
+    const targetTitle=norm(title)
+    const titleStem=stem(targetTitle), rawStem=stem(compact(title))
+    return labels.some(s=>{
+      const m=s.match(/^[+＋]?\s*(?:(?:立即|去|点击|点此|再|继续)?(?:添加|新增|增加|新建|补充|补录)|add\b|create new\b)\s*(?:一段|另一段|一条|另一条|一项|一个|更多|新的|another\b|new\b)?\s*(.+)$/i)
+      if (!m) return false
+      const noun=m[1].trim()
+      if (!noun || /^(?:经历|记录|条目|内容|信息|项)$/.test(noun)) return false
+      const ns=stem(noun.toLowerCase())
+      return norm(noun)===targetTitle || (ns.length>=2 && (ns===titleStem || ns===rawStem || compact(title).startsWith(ns)))
     })
   }
-  function safe(el, scan, sectionTitle) {
-    if (!scan.visible(el) || typeof el.click !== 'function' || el.closest(excluded) ||
-        el.parentElement?.closest('button,[role=button],summary') ||
-        el.querySelector(`${field},a,button,[role=button],[contenteditable]`)) return false
-    if (el.matches('button') && el.type!=='button' && (el.form || el.hasAttribute('type') || el.hasAttribute('form'))) return false
-    // A plus inside a delete/upload wrapper, or a deceptive inner icon, must veto the whole action.
-    const names = namesOf(el)
-    const explicitAdd = sectionTitle && el.matches('button[type=button]') &&
-      names.some(n => !/^[+＋]$/.test(n)) &&
-      names.every(n => addLabel(n, sectionTitle, s => titleOf(s, scan)))
-    const clues=['data-action','data-command','data-testid','data-icon','aria-label','title','id','href','xlink:href']
-    const dangerous=node=>clues.some(k=>risky.test(node.getAttribute(k) || '')) ||
-      riskyStyle(node, explicitAdd)
-    if (dangerous(el) || [...el.querySelectorAll('*')].some(dangerous)) return false
-    for(let p=el.parentElement;p && !p.matches(boundary+',form,body');p=p.parentElement) if(dangerous(p)) return false
-    return !names.some(name => name.length > 36 || risky.test(name) || (!canonical(name) && scan.isPrivate(name)))
-  }
-  const parent = el => el.parentElement || el.getRootNode().host || el.ownerDocument?.defaultView?.frameElement
-  function nearest(el, map) {
-    for (let p=el; p; p=parent(p)) if (map.has(p)) return p
-  }
-  function fingerprint(el) {
-    const parts=[]
-    for (let p=el;p;p=parent(p)) {
-      let i=0
-      for (let sibling=p.previousElementSibling;sibling;sibling=sibling.previousElementSibling) i++
-      parts.push(`${p.localName}:${i}`)
+
+  function attachExternal(ctx) {
+    const unowned=[]
+    for (const [el,action] of ctx.actions) {
+      if (action.kind==='add' && !ctx.owner(el) && ctx.visible(el) && safe(el,true)) unowned.push([el,action])
     }
-    return parts.join('/')
-  }
-  // Hints are only used to veto a structural click, never returned or sent to the panel.
-  function autosave(root) {
-    const policy = /自动保存|实时保存|即时保存|自动提交|立即生效|自动同步|auto[- ]?sav|saved automatically/i
-    if (root.closest('[data-autosave]:not([data-autosave=false]),[data-auto-save]:not([data-auto-save=false])')) return true
-    const area = root.closest('form') || root.getRootNode()
-    return [...area.querySelectorAll('p,small,span,div,label,[role=status]')].some(n =>
-      (!n.closest(boundary) || root.contains(n) || n.closest(boundary)?.contains(root)) &&
-      !n.childElementCount && !n.closest('textarea,select,[contenteditable],output') && policy.test(n.textContent))
-  }
-  // Infer a local disclosure only for a single adjacent, hidden panel of inputs.
-  // Never switch a conditional branch or reveal controls by modifying their styles.
-  function adjacentPanel(el,root,scan) {
-    if (!root || !root.contains(el) || el.hasAttribute('aria-controls')) return
-    const controls=[...root.querySelectorAll(field)]
-    if (!controls.length || controls.some(n=>scan.visible(n) || n.matches(':disabled,[type=file],[type=password],[type=checkbox],[type=radio]'))) return
-    for (let child=el;child && child!==root;child=child.parentElement) {
-      const box=child.nextElementSibling
-      if (box && !scan.visible(box) && box.matches('div,section,fieldset,[role=region]') &&
-          !box.matches('[role=dialog],[role=menu],[role=listbox],[inert],[data-condition]') &&
-          controls.every(n=>box.contains(n))) return box
+    if (!unowned.length) return
+    const {rect,describe}=globalThis.applyMateSpatial
+    const {scopeOf,sections}=sectionGeometry(ctx)
+    const byId=new Map(ctx.ordered.map(s=>[s.id,s]))
+    const empty=ctx.ordered.filter(s=>!s.add.length && !s.conflict && s.data.state!=='collapsed' &&
+      !restricted.test(s.title) && !s.data.instances.length)
+    if (!empty.length) return
+    const titleCounts=new Map()
+    for (const s of ctx.ordered) {
+      const k=scopeOf(s.box.getRootNode())+':'+normalizeTitle(s.title,ctx)
+      titleCounts.set(k,(titleCounts.get(k)||0)+1)
     }
-  }
-  const formContext='form,[role=form],.resume-form-group,.form-section,[data-section],[class*=resume i]'
-  function catalog(scan) {
-    const roots = new Map(scan.moduleRoots), actions=[], pending=new Map(), tabs=new Set(), anchors=new Map()
-    const pointers = new Map()
-    const outsideHeading=`nav,${tools.rowSelector},[role=dialog],[contenteditable],label,[role=option]`
-    const put = (root,title,anchor=root) => {
-      if (!root || !title || root.matches('html,body,form')) return
-      roots.set(root,title)
-      if (!anchors.has(title) || !scan.visible(anchors.get(title))) anchors.set(title,anchor)
-    }
-    for (const [root,title] of roots) {
-      put(root,title)
-      if (root.matches('.send_list > li.send_box.hide_box')) pending.set(title,'该栏处于无经历状态，请自行核对。')
-    }
-    for (const scope of scan.scopes) {
-      const links=evidence(scope,scan.visible)
-      pointers.set(scope,links)
-      for(const el of links.keys()) {
-        const box=nearest(el,roots) || el.closest(boundary)
-        if (!box || roots.has(box)) continue
-        const head=box.querySelector(tools.titleSelector) || box.firstElementChild
-        if (!head || head===el || head.closest(outsideHeading) || !scan.visible(head)) continue
-        // Only read heading nodes, never an arbitrary row or a field's value.
-        const nodes=[head,head.firstElementChild,head.firstElementChild?.firstElementChild]
-        const name=nodes.filter(n=>n && n!==el && !n.matches('button,a,label,input,textarea,select,[contenteditable]') && !n.querySelector(field))
-          .map(n=>titleOf(scan.text(n),scan)).find(t=>t && (canonical(t) || head.matches(tools.titleSelector)))
-        if (name) put(box,name,head)
+    const emptySet=new Set(empty.map(s=>s.id))
+    const bySection=new Map(), byButton=new Map()
+    for (const [el,action] of unowned) {
+      const scope=scopeOf(el.getRootNode())
+      const elRect=rect(el)
+      const spatial=describe({scope_id:scope,rect:elRect,dom_owner:null},sections)
+      const labels=labelsFor(el)
+      const matched=new Set()
+      // Rule 1: unique nearest heading on the same horizontal row.
+      if (spatial.nearest_heading && emptySet.has(spatial.nearest_heading) &&
+          spatial.same_row_as.includes(spatial.nearest_heading)) {
+        const item=byId.get(spatial.nearest_heading)
+        const rel=spatial.relations.find(r=>r.section_id===item.id)
+        if (rel && rel.gap<=520 && labelsCompatible(labels,action.plus,item.title,ctx)) matched.add(item)
       }
-      for (const h of scope.querySelectorAll(tools.titleSelector)) {
-        if (!scan.visible(h) || h.closest(`nav,${tools.rowSelector},[role=dialog],[contenteditable],label,[role=option]`)) continue
-        const title = titleOf(scan.text(h),scan)
-        const root = h.closest(boundary) || h.parentElement
-        if (!title || !root || roots.has(root) || !root.querySelector(`${field},${tools.buttons}`)) continue
-        if (root.matches('fieldset') && !canonical(title) && root.querySelector('[type=radio],[type=checkbox]')) continue
-        if (!canonical(title) && !h.matches('summary,h2,h3,h4,h5,legend,[role=heading],.section-title,.module-title')) continue
-        if (h.closest(boundary) && h.parentElement!==root && h.parentElement!==root.firstElementChild && !h.matches('summary')) continue
-        put(root,title,h)
-      }
-      for (const el of scope.querySelectorAll('[role=tab][aria-controls]')) {
-        if (!scan.visible(el) || !el.closest('[role=tablist]')) continue
-        const title=titleOf(el.getAttribute('aria-label') || el.textContent,scan)
-        const box=scope.getElementById(el.getAttribute('aria-controls'))
-        if (!title || !box?.matches('[role=tabpanel]') || (!canonical(title) && !box.querySelector(field) && !el.closest('form'))) continue
-        put(box,title,el)
-        tabs.add(box)
-        if (el.matches('[aria-selected=true]')) continue
-        if (safe(el,scan) && el.matches('[aria-selected=false]') && el.closest('form')===box.closest('form'))
-          actions.push({kind:'tab',el,root:box,title})
-        else pending.set(title,'标签页入口不明确，请手动切换。')
-      }
-    }
-    for (const scope of scan.scopes) {
-      const candidates = tools.candidates(scope,roots)
-      const links=pointers.get(scope)
-      for(const el of links.keys()) candidates.add(el)
-      for (const el of scope.querySelectorAll('[aria-expanded=false],.collapse-header,[class*=collapseHeader i]')) candidates.add(el)
-      for (const el of candidates) {
-        if (!scan.visible(el) || el.matches('[role=tab],input,textarea,select,[role=combobox],[aria-expanded=true]') || el.closest('[role=combobox],[role=listbox]')) continue
-        const details=el.matches('summary') && el.parentElement.matches('details:not([open])')
-        if (el.matches('summary') && !details) continue
-        let root=nearest(el,roots)
-        const explicit=scope.getElementById(el.getAttribute('aria-controls') || '')
-        const icon=links.get(el) || el.matches('.collapse-header,[class*=collapseHeader i],[aria-expanded=false]')
-        const inferred=icon && !explicit && adjacentPanel(el,root,scan)
-        const controlled=explicit || inferred
-        const names=namesOf(el)
-        const label=names[0] || ''
-        const campus=root?.matches('.send_list > li.send_box')
-        if (campus) {
-          const title=roots.get(root)
-          if (root.matches('.hide_box')) continue
-          if (title==='教育经历' && label==='更多') {
-            const panel=el.parentElement.nextElementSibling
-            if (el.matches('button[type=button]') && el.querySelector('.el-icon-arrow-down') &&
-                el.parentElement.matches('.experience_box .info_box') && panel?.matches('.education_more') &&
-                !scan.visible(panel) && panel.querySelector('.info_box .subtitle') && panel.querySelector(field) &&
-                names.every(n=>n==='更多') && !autosave(root) && safe(el,scan)) {
-              actions.push({kind:'open',el,root:panel,title,once:true})
-            }
-            continue
-          }
-          if (!globalThis.applyMateCampusAdd(el,title)) continue
+      // Rule 2: explicit section-name add button adjacent to or nearest that unique empty section.
+      if (!matched.size) {
+        for (const item of empty) {
+          if (scopeOf(item.box.getRootNode())!==scope) continue
+          const uniqKey=scope+':'+normalizeTitle(item.title,ctx)
+          if (titleCounts.get(uniqKey)!==1) continue
+          if (!labelsCompatible(labels,action.plus,item.title,ctx) || !explicitTitleMention(labels,item.title,ctx)) continue
+          const adjacent=item.box.parentElement && item.box.parentElement.contains(el) &&
+            (item.box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+            !ctx.ordered.some(other=>other!==item && item.box.parentElement.contains(other.box) &&
+              (item.box.compareDocumentPosition(other.box) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+              (other.box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
+          if (spatial.nearest_heading===item.id || adjacent) matched.add(item)
         }
-        const disclosure=controlled && !scan.visible(controlled) && controlled.querySelector(`${field},button,[role=button]`)
-        const expandable=details || el.matches('[aria-expanded=false]') || disclosure || /^(?:展开|显示|查看更多|show more|expand)/i.test(label)
-        if (expandable) {
-          const title=(details && titleOf(label,scan)) || roots.get(root) || titleOf(label,scan)
-          const box=(details && el.parentElement) || controlled || root || el.closest(boundary)
-          if (!title || !box || box.matches('[role=listbox],[role=menu],[role=dialog]')) continue
-          if (!box.querySelector(`${field},button,[role=button]`) && !box.closest('form') && !canonical(title)) continue
-          put(box,title,el)
-          const iconOpen=!!(icon && (disclosure || el.matches('[aria-expanded=false]')))
-          if (inferred && (!root.closest(formContext) && !canonical(title) || autosave(root))) {
-            pending.set(title,'无法确认是本地展开操作，未点击。');continue
-          }
-          if (!safe(el,scan) || (!names.length && !iconOpen) || !names.every(s=> (iconOpen && /^[+＋]$/.test(s)) || /^(?:展开|显示|查看更多|show more|expand)(?:更多|更多信息|更多内容|内容)?$/i.test(s) || titleOf(s,scan)===title)) {
-            pending.set(title,'展开入口含义不明确，请手动展开。'); continue
-          }
-          actions.push({kind:'open',el,root:box,title,once:!!links.get(el) || !!inferred})
-          continue
-        }
-        if (!safe(el,scan,roots.get(root))) {
-          const title=roots.get(root)
-          if(title && (links.has(el) || /^[+＋]|^(添加|新增)/.test(label)) && !root.querySelector(field)) {
-            pending.set(title,el.matches(':disabled,[aria-disabled=true]')?'添加入口已禁用。':'入口含提交、删除或其他风险标记，未点击。')
-          }
-          continue
-        }
-        const known=tools.action(el)
-        root = root || known?.root
-        const title=roots.get(root) || (known && tools.sectionLabel(known.section))
-        if (!root || !title || restricted.test(title) || risky.test(title)) continue
-        if (!canonical(title) && !root.closest(formContext) && !root.matches('[role=tabpanel]')) continue
-        const generic=campus || (names.length ? names.every(n=>addLabel(n,title,s=>titleOf(s,scan))) : links.get(el))
-        if (!(known && !known.expand && tools.sectionLabel(known.section)===title) && !generic) continue
-        if (el.closest('[data-field],.form-row,.el-form-item,.arco-form-item')) continue
-        if (actions.some(a=>a.kind==='add' && (a.el.contains(el) || el.contains(a.el)))) continue
-        put(root,title)
-        actions.push({kind:'add',el,root,title})
+      }
+      if (matched.size===1) {
+        const [item]=matched
+        byButton.set(el,item)
+        if (!bySection.has(item)) bySection.set(item,[])
+        bySection.get(item).push(el)
       }
     }
-    return {roots,actions,pending,tabs,anchors}
+    for (const [item,list] of bySection) {
+      if (list.length===1 && byButton.get(list[0])===item) item.externalAdd=list
+    }
   }
-  // A snapshot is a description, never a reusable DOM address. Repeated labels keep their ordinal.
-  function frame(scan, view) {
-    const seen=new Map()
-    return scan.result.fields.map((f,i)=>{
-      const box=nearest(scan.anchors[i],view.roots)
-      const title=view.roots.get(box) || f.group?.replace(/ \d+$/,'') || '其他字段'
-      const group=f.group?.startsWith(title+' ') ? f.group : title
-      const base=JSON.stringify([group,f.label,f.type,f.name || null])
-      const n=(seen.get(base)||0)+1
-      seen.set(base,n)
-      return {key:base+':'+n,title,field:{...f,group}}
-    })
+
+  function snapshot() {
+    const scan=globalThis.applyMateInspect()
+    let context
+    scan.readMap(data=>{context=data})
+    const {ordered,actions,owner}=context
+    const byKey=new Map(), totals=new Map(), byId=new Map(ordered.map(s=>[s.id,s]))
+    // Section numbers and field keys can both shift when a preceding card renders.
+    function identify(item) {
+      if (item.key) return item.key
+      const parent=byId.get(item.data.parent_id)
+      item.family=JSON.stringify([parent?identify(parent):'',compact(item.title)])
+      const n=(totals.get(item.family)||0)+1
+      totals.set(item.family,n)
+      item.key=item.family+'#'+n
+      item.add=[]
+      item.externalAdd=[]
+      byKey.set(item.key,item)
+      return item.key
+    }
+    ordered.forEach(identify)
+    for (const [el,action] of actions) if (action.kind==='add') owner(el)?.add.push(el)
+    const modal=scan.scopes.some(root=>[...root.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')].some(scan.visible))
+    const ctx={...context,scan,byKey,totals,modal}
+    attachExternal(ctx)
+    return ctx
   }
-  function blank(root) {
-    if (root.matches('.send_list > li.send_box')) {
-      // Ignore only the outer '无经历' checkbox. Preserve existing rows even if read-only.
-      root=root.querySelector(':scope > .send_content')
-      if (!root || root.querySelector('.experience_title,.info_list,.el-dropdown')) return false
+  function areas(item,ctx) {
+    const roots=[item.box]
+    if (ctx.ranges.has(item.box)) {
+      for (let n=item.box.nextElementSibling;n && !n.matches(ctx.heading);n=n.nextElementSibling) roots.push(n)
     }
-    return !root.querySelector(`${field},${tools.rowSelector},.resume-item-preview,.experience-card,article,[class*=collapsed i],details:not([open]),[aria-expanded=false],iframe`)
+    return roots
   }
-  const attempted = globalThis.applyMateSurveyAttempts ??= new WeakSet()
-  const survey = async (only, previous) => {
-    const history=new Map(), problems=new Map(), labels=new Set(), visited=new Set(), created=new Set(), opened=new Set()
-    const clicked=new Set(), counts=new Map(), warnings=new Set(), started=Date.now()
-    let step=0, current=[], stopped=false
-    const listen = () => {
-      const scan=globalThis.applyMateInspect(), view=catalog(scan)
-      current=frame(scan,view)
-      for(const title of view.roots.values()) labels.add(title)
-      for(const entry of current) {
-        labels.add(entry.title)
-        history.set(entry.key,entry)
-      }
-      return {scan,view}
+  function attached(el) {
+    const id=el.getAttribute('aria-controls') || el.getAttribute('data-target')?.slice(1)
+    if (!id || /\s/.test(id) || (el.hasAttribute('data-target') && el.getAttribute('data-target')!=='#'+id)) return
+    const root=el.getRootNode()
+    const hits=root.querySelectorAll('#'+CSS.escape(id))
+    if (hits.length!==1 || hits[0].contains(el) || hits[0].matches('body,form,main,dialog,[role=dialog]')) return
+    const refs=[...root.querySelectorAll('[aria-controls],[data-target]')].filter(n=>
+      n.getAttribute('aria-controls')===id || n.getAttribute('data-target')==='#'+id)
+    if (refs.length===1) return hits[0]
+  }
+  // Only a caption tied to this very section can identify its absence checkbox.
+  function absence(node,title) {
+    if (!node?.matches('input[type=checkbox],[role=checkbox]')) return
+    const label=node.closest('label,[role=checkbox]') || node.labels?.[0] || node
+    const input=node.matches('input') ? node : node.querySelector('input[type=checkbox]')
+    const control=input || node
+    if (control.matches(':indeterminate,:disabled') || control.closest('[inert],[aria-disabled=true],[aria-readonly=true],[aria-checked=mixed],.is-disabled') ||
+        label.matches('[aria-disabled=true],[aria-checked=mixed]') || label.querySelectorAll('input').length>1) return
+    const ref=control.getAttribute('aria-labelledby')
+    const linked=ref && control.getRootNode().getElementById(ref)
+    const caption=(label.getAttribute('aria-label') || control.getAttribute('aria-label') ||
+      linked?.textContent || label.textContent).replace(/\s+/g,'')
+    const cleanTitle=title.replace(/\s+/g,'')
+    const titleStem=stem(cleanTitle)
+    const targets=[cleanTitle, ...(titleStem.length>=2 && titleStem!==cleanTitle ? [titleStem] : [])]
+    const matched=['无','暂无','没有','无相关','暂无相关','没有相关'].some(prefix=>
+      targets.some(t=>caption===prefix+t))
+    if (!matched) return
+    if (!input && !node.matches('[aria-checked=true],[aria-checked=false]')) return
+    const checked=input ? input.checked : node.matches('[aria-checked=true]')
+    if (input && label.hasAttribute('aria-checked') && label.matches('[aria-checked=true]')!==checked) return
+    return {control,label,checked}
+  }
+  const optOut=(node,title)=>absence(node,title)?.checked===false
+  function blank(root,title,reveal) {
+    const occupiedNodes=[root,...root.querySelectorAll(occupied)]
+    for (const n of occupiedNodes) {
+      if (n===root && (!n.matches(occupied) || n.matches('article,[role=listitem]') &&
+          !n.matches('[data-record],[data-record-id],[aria-busy=true],[data-autosave],[data-auto-save]'))) continue
+      if (n===reveal?.trigger || (reveal?.panel.contains(n) && n.matches('input:not([type=file]):not([type=password]),textarea,select,[role=combobox]'))) continue
+      if (!optOut(n,title)) return false
     }
-    if (only && previous?.url===url) {
-      for(const [key,entry] of previous.history) if(entry.title!==only) history.set(key,entry)
-      for(const title of previous.labels) if(title!==only) labels.add(title)
-      for(const [name,why] of previous.problems) if(name!==only) problems.set(name,why)
+    if ([...root.querySelectorAll('button,a,[role=button]')].some(el=>
+        /^(?:编辑|修改|查看详情|edit\b)/i.test((el.getAttribute('aria-label')||el.textContent).trim()))) return false
+    if (root.querySelector('[data-action=edit],[data-action=delete],.experience-item,[class*=upload i]')) return false
+    // Inspect short static notices only, never read form values.
+    const notice=/自动保存|立即保存|直接保存|auto[- ]?sav|saved automatically/i
+    return ![root,...root.querySelectorAll('p,small,span,div,strong,em,li')].some(el=>
+      [...el.childNodes].some(n=>n.nodeType===3 && notice.test(n.data)))
+  }
+  function deferredId(el) {
+    const id=el.getAttribute('aria-controls') || el.getAttribute('data-target')?.slice(1)
+    if (!id || /\s/.test(id) || (el.hasAttribute('data-target') && el.getAttribute('data-target')!=='#'+id)) return
+    if (el.getRootNode().getElementById(id)) return
+    const refs=[...el.getRootNode().querySelectorAll('[aria-controls],[data-target]')].filter(n=>
+      n.getAttribute('aria-controls')===id || n.getAttribute('data-target')==='#'+id)
+    if (refs.length===1) return id
+  }
+  function sectionNodes(item,ctx) {
+    const members=item.data.instances.flatMap(instance=>instance.field_keys)
+    return members.map(key=>ctx.scan.anchors[ctx.scan.result.fields.findIndex(f=>f.field_key===key)])
+  }
+  function candidate(item,ctx) {
+    const skip=reason=>{item.skip=reason}
+    if (sectionNodes(item,ctx).some(node=>!optOut(node,item.title))) return
+    if (item.data.state==='collapsed') return skip('栏目折叠，需手动展开')
+    const external=!item.add.length && item.externalAdd.length>0
+    const list=external ? item.externalAdd : item.add
+    if (!list.length) return skip('未找到明确添加入口')
+    if (item.conflict || list.length!==1) return skip('栏目或添加入口不唯一')
+    const [el]=list
+    if (state.attempts.has(item.key) || state.boxes.has(item.box) || state.buttons.has(el)) return skip('本页已尝试，不重复添加')
+    if (restricted.test(item.title) || !ctx.scan.visible(el) || !safe(el,true)) return skip('入口不可用或存在操作风险')
+    const labels=labelsFor(el)
+    const plus=ctx.actions.get(el)?.plus
+    if (!labelsCompatible(labels,plus,item.title,ctx))
+      return skip('入口含义与栏目不匹配')
+    const roots=areas(item,ctx)
+    let link
+    if (el.matches('[aria-controls],[data-target]')) {
+      link=attached(el)
+      if ((!link && (!deferredId(el) || !labels.some(s=>/[\p{L}]/u.test(s)))) ||
+          (link && ctx.owner(link) && ctx.owner(link)!==item)) return skip('添加目标区域不明确')
+      if (link) roots.push(link)
     }
-    listen()
-    const initial=current.length
-    const initialTitles=new Set(current.map(e=>e.title))
-    const seenPanels=new Set()
-    const scrolled=new Set()
-    const positions=new Map()
-    function canAdd(a,view) {
-      if ([...history.values()].some(e=>e.title===a.title)) return false
-      if (!blank(a.root)) {
-        problems.set(a.title,'已有记录或折叠字段，已避免重复新增。');return false
-      }
-      const choices=view.actions.filter(b=>b.kind==='add' && b.title===a.title)
-      if (choices.length!==1 || [...view.roots].some(([box,name])=>name===a.title && box!==a.root && !box.contains(a.root) && !a.root.contains(box))) {
-        problems.set(a.title,'有多个添加入口，无法确认应在哪一处新增。');return false
-      }
-      if (autosave(a.root)) {problems.set(a.title,'检测到自动保存提示，未点击添加。');return false}
-      if (attempted.has(a.root) || clicked.has(a.title)) {problems.set(a.title,'已尝试添加，未发现字段。请手动检查。');return false}
-      return true
+    const reveal=link && el.matches('[aria-expanded=false]') && !ctx.scan.visible(link) && item.box.contains(link)
+      ? {trigger:el,panel:link} : null
+    if (ctx.ordered.some(other=>other!==item && roots.some(r=>r.contains(other.box)))) return skip('含其他子栏目，逐栏核对')
+    if (!roots.every(root=>blank(root,item.title,reveal))) return skip('检测到已有控件、记录或自动保存提示')
+    return {el,link,external,container:external ? el.parentElement : null}
+  }
+
+  function reviewedTarget(decision,before,lookup) {
+    if (!decision || decision.kind!=='add' || !decision.section || !Array.isArray(decision.evidence)) return null
+    const evidence=decision.evidence
+    if (evidence.includes('submit') || evidence.includes('link')) return null
+    if (!evidence.some(k=>actionEvidence.has(k)) || !evidence.some(k=>ownerEvidence.has(k))) return null
+    const el=lookup.elements.get(decision.id)
+    const snapSection=lookup.sections.get(decision.section)
+    if (!el?.isConnected || !snapSection?.box?.isConnected) return null
+    if (el.getRootNode()!==snapSection.box.getRootNode()) return null
+    const item=before.ordered.find(s=>s.box===snapSection.box)
+    if (!item || item.conflict || item.data.state==='collapsed' || restricted.test(item.title)) return null
+    if (sectionNodes(item,before).some(node=>!optOut(node,item.title))) return null
+    if (state.attempts.has(item.key) || state.boxes.has(item.box) || state.buttons.has(el)) return null
+    if (!before.scan.visible(el) || el.closest(before.excluded)) return null
+    const allowDialog=el.getAttribute('aria-haspopup')==='dialog' && !el.parentElement?.closest('[aria-haspopup]')
+    if (!safe(el,true,allowDialog)) return null
+    const labels=labelsFor(el)
+    if (labels.some(s=>s.length>48 || restricted.test(s) || danger.test(s))) return null
+    // Reject only if a label explicitly points to a different known section.
+    const norm=s=>normalizeTitle(s,before)
+    const targetTitle=norm(item.title)
+    for (const s of labels) {
+      const m=s.match(/^[+＋]?\s*(?:(?:立即|去|点击|点此|再|继续)?(?:添加|新增|增加|新建|补充|补录)|add\b|create new\b)\s*(?:一段|另一段|一条|另一条|一项|一个|更多|新的|another\b|new\b)?\s*(.+)$/i)
+      if (!m) continue
+      const noun=m[1].trim()
+      if (!noun || /^(?:经历|记录|条目|内容|信息|项)$/.test(noun)) continue
+      const canonical=globalThis.applyMateModuleName?.(noun)
+      if (canonical && norm(canonical)!==targetTitle) return null
     }
-    function nextAction(view) {
-      for(const root of view.roots.keys()) if(root.matches('details[open]')) seenPanels.add(root)
-      for(const tab of view.tabs) if (!tab.hidden && tab.getClientRects().length && !tab.closest('[aria-hidden=true]')) seenPanels.add(tab)
-      for(const kind of ['open','add','tab']) for(const a of view.actions) {
-        if (a.kind!==kind || (only && a.title!==only)) continue
-        const key=`${kind}:${a.title}:${fingerprint(a.el)}`
-        if (kind==='tab' && seenPanels.has(a.root)) continue
-        if (kind==='open' && a.el.matches('summary') && seenPanels.has(a.root)) continue
-        if ((counts.get(key)||0)>=(kind==='open' && !a.once?2:1) || visited.has(key)) continue
-        if (kind==='open' && a.once && view.actions.filter(b=>b.kind==='open' && b.title===a.title && b.root===a.root).length>1) {
-          problems.set(a.title,'同一栏有多个展开入口，无法确认具体操作。');continue
-        }
-        if (kind==='add' && !canAdd(a,view)) continue
-        return {...a,key}
-      }
+    const roots=areas(item,before)
+    let link
+    if (el.matches('[aria-controls],[data-target]')) {
+      link=attached(el)
+      if ((!link && !deferredId(el)) || (link && before.owner(link) && before.owner(link)!==item)) return null
+      if (link) roots.push(link)
     }
-    function scrollStep(scan) {
-      if (only) return
-      for(const scope of scan.scopes) {
-        const boxes=[scope.scrollingElement,...scope.querySelectorAll('main,form,[role=main],[class*=scroll i]')]
-        for(const box of boxes) {
-          if (!box || !box.clientHeight || box.scrollHeight<=box.clientHeight+20 || !box.querySelector(`section,form,${field}`) && !box.closest('section,form,fieldset') || box.closest('[role=listbox]')) continue
-          if (!positions.has(box) && positions.size>=6) {warnings.add('超过滚动区域检查上限，请手动检查剩余区域。');continue}
-          if (!positions.has(box)) positions.set(box,box.scrollTop)
-          const end=box.scrollHeight-box.clientHeight
-          const n=Math.min(10,Math.ceil(end/(box.clientHeight*0.85)))
-          if(end>box.clientHeight*10) warnings.add('页面过长，已分段检查，请核对滚动加载区域。')
-          for(let i=0;i<=n;i++) {
-            const key=`${fingerprint(box)}:${i}`
-            if (scrolled.has(key)) continue
-            scrolled.add(key)
-            const top=end*i/n
-            if (Math.abs(top-box.scrollTop)>2) return {box,top,i,n}
-          }
+    const reveal=link && !before.scan.visible(link) && item.box.contains(link) ? {trigger:el,panel:link} : null
+    if (before.ordered.some(other=>other!==item && roots.some(r=>r.contains(other.box)))) return null
+    if (!roots.every(root=>blank(root,item.title,reveal))) return null
+    const external=!item.box.contains(el) && before.owner(el)!==item
+    return {item, el, link, external, container:external ? el.parentElement : null, elementId:decision.id}
+  }
+
+  function betweenSections(node,fresh,after,container) {
+    if (!container.contains(node)) return false
+    const peers=after.ordered.filter(s=>s!==fresh && container.contains(s.box))
+    if (!peers.length) return true
+    if (!(fresh.box.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) return false
+    return !peers.some(other=>
+      (fresh.box.compareDocumentPosition(other.box) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      (other.box.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING))
+  }
+
+  function delta(before,after,item,link,meta) {
+    const fresh=after.byKey.get(item.key)
+    if (!fresh || fresh.conflict || before.totals.get(item.family)!==after.totals.get(item.family)) return []
+    const old=new Set(before.scan.anchors)
+    const roots=areas(fresh,after)
+    const changes=[]
+    const group=after.canonical(fresh.title)||fresh.title
+    for (const node of after.scan.anchors) {
+      if (old.has(node)) continue
+      const section=after.owner(node)
+      const root=section===fresh ? roots.find(r=>r.contains(node)) : !section && link?.contains(node) ? link : null
+      if (root) changes.push({node,root,link:root===link?link:null,trigger:meta.el,box:fresh.box,group,url:location.href})
+    }
+    if (!changes.length && meta?.external && meta.container?.isConnected) {
+      for (const node of after.scan.anchors) {
+        if (old.has(node) || after.owner(node)) continue
+        if (betweenSections(node,fresh,after,meta.container)) {
+          changes.push({node,root:meta.container,link:null,trigger:meta.el,box:fresh.box,group,url:location.href})
         }
       }
     }
+    return changes
+  }
+  async function probe(before,item,target,live) {
+    const {el,link,container}=target
+    let changed=Date.now(), checked=false
+    const observer=new MutationObserver(()=>{changed=Date.now();checked=false})
+    for (const r of new Set([item.box.parentElement || item.box,link,container].filter(Boolean)))
+      observer.observe(r,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','aria-hidden','disabled','class','style']})
     try {
-      while(live() && step<48 && Date.now()-started<45000) {
-        if (!await task.check(`复查第 ${step+1} 步 · ${labels.size} 个栏目 · ${history.size} 项`)) break
-        const {scan,view}=listen()
-        if (tools.dialog(scan.scopes)) {warnings.add('当前有弹窗，请手动处理后重新识别。');break}
-        const a=nextAction(view)
-        if (!a) {
-          const move=scrollStep(scan)
-          if (!move) break
-          if (!await task.check(`检查滚动加载 · ${move.i}/${move.n} · 已发现 ${history.size} 项`) || !live()) break
-          step++
-          await tools.change(scan.scopes,()=>move.box.scrollTo({top:move.top,behavior:'instant'}),()=>false,230)
-          continue
-        }
-        const {kind,title,key,el,root}=a
-        const label={open:'展开',tab:'查看',add:'创建首个空栏：'}[kind]
-        if (!await task.check(`第 ${++step} 步 · ${label}${title} · 已发现 ${history.size} 项`) || !live()) break
-        const fresh=globalThis.applyMateInspect(), checked=catalog(fresh)
-        if (tools.dialog(fresh.scopes) || !checked.actions.some(b=>b.el===el && b.root===root && b.title===title && b.kind===kind) ||
-            (kind==='add' && !canAdd(a,checked))) continue
-        counts.set(key,(counts.get(key)||0)+1)
-        if(kind==='add') {attempted.add(root);clicked.add(title)}
-        const before=new Set(current.map(e=>e.key))
-        const beforeActions=new Set(view.actions.map(b=>b.el))
-        const ok=await tools.change(fresh.scopes,()=>el.click(),()=>{
-          const {scan:after,view:v}=listen()
-          if (tools.dialog(after.scopes)) return true
-          return current.some(e=>!before.has(e.key) && (e.title===title || kind!=='add')) ||
-            (kind!=='add' && v.actions.some(b=>!beforeActions.has(b.el) && b.kind!=='tab'))
-        },kind==='add'?2400:1500)
+      state.attempts.add(item.key)
+      state.boxes.add(item.box)
+      state.buttons.add(el)
+      el.click()
+      const deadline=Date.now()+2400
+      while (live()) {
+        await sleep(55)
         if (!live()) break
-        const after=listen()
-        if (tools.dialog(after.scan.scopes)) {problems.set(title,'出现弹窗，未确认或保存。');warnings.add('请手动处理弹窗后重新识别。');break}
-        if (ok || el.matches('[aria-expanded=true]') || (el.matches('summary') && root.open)) visited.add(key)
-        if (kind==='add' && current.some(e=>e.title===title)) created.add(title)
-        if (kind!=='add' && ok) opened.add(title)
-        if (!ok && (kind!=='open' || a.once || counts.get(key)>=2 || visited.has(key)))
-          problems.set(title,kind==='add'?'已点击添加，但未确认出现新字段；为避免重复，已停止新增。':'已点击展开，未确认出现新字段，请检查页面状态。')
+        const expired=Date.now()>=deadline
+        if (!expired && (checked || Date.now()-changed<240)) continue
+        const after=snapshot()
+        if (after.modal) return {modal:true}
+        const targetLink=el.isConnected ? attached(el) : null
+        const changes=delta(before,after,item,!link || targetLink===link ? targetLink : undefined,target)
+        if (changes.length || expired) return {changes}
+        checked=true
       }
-      if(step>=48 || Date.now()-started>=45000) warnings.add('达到探索上限，可能仍有未展开的栏目。')
-      stopped=!live()
-    } finally {
-      for(const [box,top] of positions) if(box.isConnected) box.scrollTo({top,behavior:'instant'})
-    }
-    if(stopped) return {stopped:true}
-    await tools.change([document],()=>{},()=>false,220)
-    if(!live() || !await task.check('正在核对栏目与字段快照…')) return {stopped:true}
-    const {scan,view}=listen()
-    for(const [title,msg] of view.pending) if(!problems.has(title)) problems.set(title,msg)
-    for(const scope of scan.scopes) {
-      for(const el of scope.querySelectorAll(field)) {
-        if (scan.omitted.has(el) || el.closest('.send_list > li.send_box .dep_content') || scan.visible(el) || el.matches(':disabled,[readonly],[type=file],[type=password],[type=button],[type=submit]') || el.closest('[role=listbox],[role=combobox],.ant-select,.semi-select')) continue
-        const tab=el.closest('[role=tabpanel]')
-        if (tab && seenPanels.has(tab) && !scan.visible(tab)) continue
-        const title=view.roots.get(nearest(el,view.roots))
-        if (seenPanels.has(el.closest('details:not([open])'))) continue
-        if (title) problems.set(title,'仍有隐藏或条件字段，请在官网按实际情况展开后重扫。')
-        else warnings.add('仍有隐藏或条件字段，请手动展开后重扫。')
-      }
-    }
-    const keys=new Set(current.map(e=>e.key))
-    const snapshots=[]
-    for(const [key,{field:f,title}] of history) {
-      if (!f.label) problems.set(title,'存在未识别名称的字段，请核对。')
-      if(keys.has(key)) continue
-      const {locator,trigger_locator,...meta}=f
-      snapshots.push({...meta,options:f.options.map(o=>({label:o.label})),field_key:`snapshot_${snapshots.length+1}`})
-    }
-    for(const name of labels) {
-      if (![...history.values()].some(e=>e.title===name) && !problems.has(name)) problems.set(name,'未发现可用字段或安全入口，请手动检查。')
-    }
-    const sectionType = globalThis.applyMateSectionType
-    const sectionEntries = title => current.filter(entry => entry.title === title).map(entry => entry.field)
-    const sectionInstances = fields => {
-      const indexes = new Set()
-      for (const field of fields) {
-        const match = field.group?.match(/ (\d+)$/)
-        indexes.add(match ? Number(match[1]) : 1)
-      }
-      return indexes.size || 0
-    }
-    const safeActionLabel = action => {
-      const value = action?.el?.getAttribute('aria-label') || action?.el?.getAttribute('title') ||
-        (action?.el?.childElementCount ? '' : action?.el?.textContent) || ''
-      return value.trim().replace(/\s+/g, ' ').slice(0, 80) || null
-    }
-    const modules=[...labels].map(title=>{
-      const reason=problems.get(title)
-      const state=reason?'待处理':!current.some(e=>e.title===title)?'仅快照':created.has(title)?'已建空栏':opened.has(title)?'已展开':initialTitles.has(title)?'已识别':'新增字段'
-      const fields=sectionEntries(title)
-      const actions=view.actions.filter(action=>action.kind==='add' && action.title===title)
-      const instanceCount=sectionInstances(fields) || (created.has(title) ? 1 : 0)
-      const repeatable=actions.length>0 || instanceCount>1
-      const requiredFields=fields.filter(field=>field.required).map(field=>field.label).filter(Boolean)
-      const confidence=fields.length
-        ? Math.round((fields.reduce((sum,field)=>sum+(field.confidence || 0),0)/fields.length)*100)/100
-        : canonical(title) ? 0.9 : 0.7
-      return {
-        title, reason, state,
-        section_type: sectionType(title),
-        section_title: scan.campusNames.get(title) || title,
-        add_button: {
-          present: actions.length>0,
-          count: actions.length,
-          safe: actions.length===1,
-          label: actions.length===1 ? safeActionLabel(actions[0]) : null,
-        },
-        fields: fields.map(field=>({
-          field_id: field.field_key,
-          field_label: field.label,
-          field_type: field.type,
-          required: field.required,
-          section_type: sectionType(title),
-          section_instance_index: Number(field.group?.match(/ (\d+)$/)?.[1] || 1),
-          source: field.label_source,
-          confidence: field.confidence,
-          visibility: 'visible',
-          enabled: true,
-        })),
-        field_labels: fields.map(field=>field.label).filter(Boolean),
-        required_fields: [...new Set(requiredFields)],
-        repeatable,
-        current_instance_count: instanceCount,
-        maximum_exploration_count: repeatable ? 10 : 1,
-        confidence,
-        exploration_status: reason ? 'pending' : state==='仅快照' ? 'snapshot' : state==='已建空栏' ? 'created' : 'explored',
-      }
-    })
-    const result=globalThis.applyMateBindScan()
-    result.fields=current.map(e=>e.field)
-    result.warnings=result.warnings.filter(w=>!w.startsWith('仍有隐藏或条件字段'))
-    const partial=!!(problems.size || warnings.size || result.warnings.some(w=>!/部分下拉框按需加载/.test(w)))
-    for(const w of warnings) if (!result.warnings.includes(w)) result.warnings.push(w)
-    globalThis.applyMateSurveyCache={url,history,labels,problems}
-    globalThis.applyMateLocateSection=title=>{
-      if(location.href!==url) return false
-      const node=catalog(globalThis.applyMateInspect()).anchors.get(title)
-      if(!node?.getClientRects().length)return false
-      node.scrollIntoView({block:'center'})
-      node.animate([{outline:'3px solid #7257c7'},{outline:'3px solid transparent'}],1800)
-      return true
-    }
-    return {initial,result,snapshots,modules,partial,created:[...created]}
+      return {stopped:true}
+    } finally { observer.disconnect() }
   }
-  globalThis.applyMateDiscover=only=>survey(only,globalThis.applyMateSurveyCache)
+  function checkedAbsence(item,ctx) {
+    if (item.conflict || restricted.test(item.title) || item.data.state==='collapsed' ||
+        !/经历|经验|实践|活动|培训|实习|教育|工作|获奖|竞赛|志愿|项目|证书|交流|科研|论文|专利|社团|荣誉|技能|校园|作品/.test(item.title)) return
+    const matches=new Map()
+    for (const root of areas(item,ctx)) {
+      for (const n of [root,...root.querySelectorAll('input[type=checkbox],[role=checkbox]')]) {
+        if (ctx.owner(n)!==item) continue
+        const match=absence(n,item.title)
+        if (!match?.checked) continue
+        const {control,label}=match
+        if (control.closest('a,button,dialog,[role=dialog],[role=menu],[role=option],[role=listbox],[contenteditable]') ||
+            label.querySelector('a,button,select,textarea') || !ctx.scan.visible(control) &&
+              !(label.control===control && ctx.scan.visible(label))) continue
+        matches.set(control,match)
+      }
+    }
+    if (matches.size===1) return [...matches.values()][0]
+  }
+  async function release(item,match,live) {
+    if (!live() || !match.control.isConnected || !absence(match.control,item.title)?.checked) return false
+    match.control.click()
+    // Frameworks can replace the checkbox and render an editor before showing an add control.
+    const until=Date.now()+1800
+    let stable=Date.now()
+    const observer=new MutationObserver(()=>{stable=Date.now()})
+    observer.observe(item.box.parentElement || item.box,{subtree:true,childList:true,attributes:true,
+      attributeFilter:['aria-checked','aria-disabled','class','style','hidden','disabled']})
+    try {
+      while (live() && Date.now()<until) {
+        await sleep(70)
+        if (Date.now()-stable>=600 && (!match.control.isConnected ||
+            absence(match.control,item.title)?.checked===false)) break
+      }
+      if (!live()) return false
+      if (match.control.isConnected) return absence(match.control,item.title)?.checked===false
+      const after=snapshot()
+      const current=after.byKey.get(item.key)
+      if (!current || current.conflict || after.modal) return false
+      return !areas(current,after).some(root=>[root,...root.querySelectorAll('input[type=checkbox],[role=checkbox]')]
+        .some(node=>after.owner(node)===current && absence(node,current.title)?.checked))
+    } finally {observer.disconnect()}
+  }
+
+  function countRemainingEmpty(ctx) {
+    let count=0
+    for (const item of ctx.ordered) {
+      if (item.conflict || item.data.state==='collapsed' || restricted.test(item.title)) continue
+      if (state.attempts.has(item.key) || state.boxes.has(item.box)) continue
+      if (!sectionNodes(item,ctx).some(node=>!optOut(node,item.title))) count++
+    }
+    return count
+  }
+
+  globalThis.applyMateDiscoverStart=async (url,id)=>{
+    const task=globalThis.applyMateTask
+    const live=()=>task?.id===id && task.live() && location.href===url
+    if (!live()) return {stopped:true}
+    session={
+      id, url, warnings:[], clicked:new Map(), qwenKeys:new Set(), tried:new Set(),
+      released:[], attempts:0, qwenAttempts:0, blocked:false, mutated:false, start:Date.now()
+    }
+    // Rebuild after every mutation. Queueing only the first snapshot misses later sections.
+    while (live()) {
+      if (!await task.check('正在检查空栏目') || !live()) return {stopped:true}
+      const before=snapshot()
+      if (before.modal) { session.blocked=true;session.warnings.push('页面存在弹窗，已停止探索。');break }
+      let item,next,check
+      for (const entry of before.ordered) {
+        const match=checkedAbsence(entry,before)
+        if (match && !session.tried.has(entry.key)) {item=entry;check=match;break}
+        next=candidate(entry,before)
+        if (next) {item=entry;break}
+      }
+      if (!item) break
+      if (session.attempts+session.tried.size>=24 || Date.now()-session.start>45000) {
+        session.warnings.push('达到单次探索上限，请核对后再扫描。'); break
+      }
+      if (check) {
+        session.tried.add(item.key)
+        task.progress='正在取消无经历勾选 · '+item.title
+        if (await release(item,check,live)) { session.released.push(item.title); session.mutated=true }
+        else session.warnings.push(item.title+'的无经历状态未能确认，请核对。')
+        continue
+      }
+      task.progress='正在检查空栏目 · '+item.title
+      if (!live()) return {stopped:true}
+      session.attempts++
+      session.mutated=true
+      session.clicked.set(item.key,[])
+      const result=await probe(before,item,next,live)
+      if (result.stopped) return result
+      if (result.modal) { session.blocked=true;session.warnings.push(item.title+'出现弹窗，已停止添加，请手动核对。');break }
+      if (!result.changes.length) {
+        session.warnings.push(item.title+'未确认到新增字段，本页不再重试，请手动核对。')
+        continue
+      }
+      session.clicked.set(item.key,result.changes)
+      for (const change of result.changes) state.fields.set(change.node,change)
+    }
+    if (!live()) return {stopped:true}
+    const current=snapshot()
+    const remainingEmpty=countRemainingEmpty(current)
+    if (remainingEmpty>0) task.progress='正在核对剩余空栏目入口…'
+    return {stopped:false, blocked:session.blocked, mutated:session.mutated, remainingEmpty}
+  }
+
+  globalThis.applyMateDiscoverReviewed=async (url,id,snapshotId,decisions)=>{
+    const task=globalThis.applyMateTask
+    const live=()=>task?.id===id && task.live() && location.href===url
+    if (!live() || !session || session.id!==id || session.url!==url) return {stopped:true}
+    if (session.blocked || !Array.isArray(decisions) || !decisions.length) return {stopped:false, applied:0, executed:{}, remainingEmpty:0}
+    const lookup=globalThis.applyMateSnapshotLookup?.(snapshotId)
+    if (!lookup) return {stopped:false, applied:0, executed:{}, remainingEmpty:0}
+    const executed={}
+    let applied=0
+    while (live() && !session.blocked) {
+      if (!await task.check('正在按 Qwen 入口建议核对空栏目') || !live()) return {stopped:true}
+      const before=snapshot()
+      if (before.modal) { session.blocked=true;session.warnings.push('页面存在弹窗，已停止探索。');break }
+      const bySection=new Map()
+      for (const decision of decisions) {
+        const target=reviewedTarget(decision,before,lookup)
+        if (!target) continue
+        if (!bySection.has(target.item.key)) bySection.set(target.item.key,[])
+        bySection.get(target.item.key).push(target)
+      }
+      let chosen=null
+      for (const list of bySection.values()) {
+        // Collapse nested parent/child elements of the same button before conflict check.
+        const unique=new Map(list.map(t=>[t.el,t]))
+        for (const el of [...unique.keys()]) {
+          for (const other of unique.keys()) {
+            if (other!==el && other.contains(el)) { unique.delete(el); break }
+          }
+        }
+        // Keep intra-section conflict protection: do not guess between competing buttons inside one section.
+        if (unique.size!==1) continue
+        chosen=[...unique.values()][0]
+        break
+      }
+      if (!chosen) break
+      if (session.attempts+session.tried.size>=24 || Date.now()-session.start>45000) {
+        session.warnings.push('达到单次探索上限，请核对后再扫描。'); break
+      }
+      task.progress='正在按 Qwen 入口建议展开 · '+chosen.item.title
+      if (!live()) return {stopped:true}
+      session.attempts++
+      session.qwenAttempts++
+      session.mutated=true
+      session.qwenKeys.add(chosen.item.key)
+      session.clicked.set(chosen.item.key,[])
+      const result=await probe(before,chosen.item,chosen,live)
+      if (result.stopped) return result
+      if (result.modal) {
+        session.blocked=true
+        session.warnings.push(chosen.item.title+'出现弹窗，已停止添加，请手动核对。')
+        executed[chosen.elementId]={confirmed:0,modal:true}
+        break
+      }
+      applied++
+      if (!result.changes.length) {
+        session.warnings.push(chosen.item.title+'未确认到新增字段，本页不再重试，请手动核对。')
+        executed[chosen.elementId]={confirmed:0}
+        continue
+      }
+      session.clicked.set(chosen.item.key,result.changes)
+      for (const change of result.changes) state.fields.set(change.node,change)
+      executed[chosen.elementId]={confirmed:result.changes.length}
+    }
+    if (!live()) return {stopped:true}
+    const current=snapshot()
+    return {stopped:false, blocked:session.blocked, applied, executed, remainingEmpty:countRemainingEmpty(current)}
+  }
+
+  globalThis.applyMateDiscoverFinish=async (url,id)=>{
+    const task=globalThis.applyMateTask
+    const live=()=>task?.id===id && task.live() && location.href===url
+    if (!live() || !session || session.id!==id || session.url!==url) return {stopped:true}
+    // Rebind real targets and signatures after the final DOM change.
+    if (!session.blocked) await globalThis.applyMateExploreMenus({snapshot,live,task,warnings:session.warnings})
+    if (!live()) return {stopped:true}
+    const final=snapshot()
+    const exploration={}
+    for (const item of final.ordered) {
+      candidate(item,final)
+      if (item.skip || !item.data.instances.length) exploration[item.id]=item.skip || '本次未执行，请核对'
+    }
+    const visible=new Set(final.scan.anchors)
+    const additions={}, qwenAdditions={}
+    for (const [key,changes] of session.clicked) {
+      const current=final.byKey.get(key)
+      if (current) {
+        const count=changes.filter(c=>visible.has(c.node)).length
+        additions[current.id]=count
+        if (session.qwenKeys.has(key)) qwenAdditions[current.id]=count
+      }
+    }
+    const result=globalThis.applyMateBindScan()
+    const catalog=globalThis.applyMateReadMap().field_catalog
+    const menus=catalog.filter(f=>f.option_status && f.option_count>0).length
+    if (!catalog.some(f=>['combobox','listbox'].includes(f.field_type) && !f.option_count)) {
+      result.warnings=result.warnings.filter(s=>!s.startsWith('部分下拉框按需加载'))
+    }
+    const report={
+      result, warnings:session.warnings, released:session.released, attempts:session.attempts,
+      qwenAttempts:session.qwenAttempts, additions, qwenAdditions, exploration, menus,
+      confirmed:Object.values(additions).reduce((n,count)=>n+count,0),
+    }
+    session=null
+    return report
+  }
+
+  globalThis.applyMateDiscover=async (url,id)=>{
+    const first=await globalThis.applyMateDiscoverStart(url,id)
+    if (!first || first.stopped) return first || {stopped:true}
+    return globalThis.applyMateDiscoverFinish(url,id)
+  }
 })()

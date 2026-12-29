@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>星河科技 · 高级 AI 产品经理 投递表单</title>
+  <style>
+    body { font: 14px/1.6 -apple-system, sans-serif; margin: 24px auto; max-width: 780px; color: #0f172a; }
+    section { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: grid; gap: 10px; margin-bottom: 12px; }
+    .field { display: grid; gap: 4px; }
+    input[type="text"], input[type="email"] { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 280px; }
+    .ant-select { position: relative; width: 280px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; cursor: pointer; background: #fff; }
+    .ant-select-selection-item { display: inline-flex; align-items: center; gap: 4px; background: #f1f5f9; border-radius: 4px; padding: 1px 6px; margin-right: 4px; font-size: 13px; }
+    .ant-select-selection-item-remove { cursor: pointer; color: #64748b; }
+    .ant-select-dropdown { position: absolute; left: 0; top: 100%; width: 100%; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.1); z-index: 20; margin-top: 4px; }
+    .ant-select-item-option { padding: 7px 10px; cursor: pointer; }
+    .ant-select-item-option:hover, .ant-select-item-option-selected { background: #eef2ff; }
+    .ant-picker { position: relative; display: inline-block; }
+    .ant-picker-dropdown { position: absolute; left: 0; top: 100%; width: 240px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; box-shadow: 0 8px 20px rgba(0,0,0,.12); z-index: 30; }
+    .ant-picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .ant-picker-month-panel { width: 100%; border-collapse: collapse; }
+    .ant-picker-month-panel td { text-align: center; padding: 6px; cursor: pointer; border-radius: 4px; }
+    .ant-picker-month-panel td:hover { background: #eef2ff; }
+    .project-card { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+    .ant-upload { display: inline-block; border: 1px dashed #94a3b8; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+    .ant-upload input[type="file"] { display: none; }
+    .add-btn { padding: 6px 12px; border: 1px solid #4f46e5; color: #4f46e5; background: #fff; border-radius: 6px; cursor: pointer; }
+    /* Obfuscated zero-known-class dropdown & zero-table div CSS-grid calendar */
+    .x9a_wrap { position: relative; width: 280px; }
+    .x9a_box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; cursor: pointer; background: #fff; }
+    .x9a_pop { position: absolute; left: 0; top: 100%; width: 100%; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.1); z-index: 25; margin-top: 4px; }
+    .x9a_row { padding: 7px 10px; cursor: pointer; }
+    .x9a_row:hover { background: #eef2ff; }
+    .z7q_wrap { position: relative; display: inline-block; }
+    .z7q_pop { position: absolute; left: 0; top: 100%; width: 240px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; box-shadow: 0 8px 20px rgba(0,0,0,.12); z-index: 35; }
+    .z7q_head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .z7q_grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .z7q_cell { text-align: center; padding: 6px; cursor: pointer; border-radius: 4px; }
+    .z7q_cell:hover { background: #eef2ff; }
+    /* Moka-style inner-trigger-only virtualized dropdown (outer div does NOT open on click; each row individually wrapped!) */
+    .moka_wrap { position: relative; width: 280px; }
+    .moka_box { display: flex; justify-content: space-between; align-items: center; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; background: #fff; }
+    .moka_arrow { border: none; background: transparent; cursor: pointer; padding: 2px 6px; }
+    .moka_pop { position: absolute; left: 0; top: 100%; width: 100%; height: 112px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.12); z-index: 40; margin-top: 4px; }
+    .moka_vrow { position: absolute; left: 0; width: 100%; height: 34px; }
+    .moka_vbtn { width: 100%; height: 100%; border: none; background: transparent; text-align: left; padding: 0 10px; cursor: pointer; }
+    .moka_vbtn:hover { background: #eef2ff; }
+  </style>
+</head>
+<body>
+  <h1>星河科技 · 高级 AI 产品经理</h1>
+
+  <!-- 1. File uploads (hidden AntD wrapper + standard input) -->
+  <section id="sec-files">
+    <h2>附件材料</h2>
+    <div class="row">
+      <div class="field">
+        <label>附件简历</label>
+        <span class="ant-upload" role="button">
+          <input id="file-resume" type="file" accept=".pdf,.docx">
+          <span>点击上传简历</span>
+        </span>
+      </div>
+      <div class="field">
+        <label>作品集</label>
+        <input id="file-portfolio" type="file" accept=".pdf,.pptx">
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Pre-filled Basic Info (MUST be overwritten!) + Synonym Dropdowns + Multi-Select + Dates -->
+  <section id="sec-basic">
+    <h2>基本信息</h2>
+    <div class="row">
+      <div class="field">
+        <label for="f-name">姓名 *</label>
+        <input id="f-name" name="name" type="text" required value="旧姓名">
+      </div>
+      <div class="field">
+        <label for="f-email">邮箱 *</label>
+        <input id="f-email" name="email" type="email" required value="old@test.com">
+      </div>
+      <div class="field">
+        <label>性别 *</label>
+        <div id="gender-radios" role="radiogroup">
+          <label><input type="radio" name="gender" value="男" checked> 男</label>
+          <label><input type="radio" name="gender" value="女"> 女</label>
+        </div>
+      </div>
+
+      <!-- Synonym Dropdown: pre-filled with 本科 -> must overwrite to 硕士研究生 when given 硕士 -->
+      <div class="field">
+        <label>最高学历</label>
+        <div id="dd-degree" class="ant-select" role="combobox" aria-expanded="false" aria-controls="dd-degree-list">
+          <div class="ant-select-selector"><span class="ant-select-selection-item">本科</span></div>
+        </div>
+        <div id="dd-degree-list" class="ant-select-dropdown" role="listbox" hidden>
+          <div class="ant-select-item-option" role="option" aria-selected="false">大专</div>
+          <div class="ant-select-item-option ant-select-item-option-selected" role="option" aria-selected="true">本科</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">硕士研究生</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">博士研究生</div>
+        </div>
+      </div>
+
+      <!-- Geo-suffix Dropdown: pre-filled with 北京市 -> must overwrite to 上海市 when given 上海 -->
+      <div class="field">
+        <label>意向城市</label>
+        <div id="dd-city" class="ant-select ant-select-show-search" role="combobox" aria-expanded="false" aria-controls="dd-city-list">
+          <div class="ant-select-selector">
+            <span class="ant-select-selection-item">北京市</span>
+            <input type="search" aria-autocomplete="list" value="">
+          </div>
+        </div>
+        <div id="dd-city-list" class="ant-select-dropdown" role="listbox" hidden>
+          <div class="ant-select-item-option ant-select-item-option-selected" role="option" aria-selected="true">北京市</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">上海市</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">深圳市</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">杭州市</div>
+        </div>
+      </div>
+
+      <!-- Multi-Select Overwrite: pre-filled with stale 法语 -> must remove 法语 and pick 中文 + 英语 -->
+      <div class="field">
+        <label>掌握语言</label>
+        <div id="dd-lang" class="ant-select ant-select-multiple" role="combobox" aria-multiselectable="true" aria-expanded="false" aria-controls="dd-lang-list">
+          <div class="ant-select-selector">
+            <div class="ant-select-selection-overflow">
+              <span class="ant-select-selection-item" data-val="法语">法语<span class="ant-select-selection-item-remove">×</span></span>
+            </div>
+          </div>
+        </div>
+        <div id="dd-lang-list" class="ant-select-dropdown" role="listbox" hidden>
+          <div class="ant-select-item-option" role="option" aria-selected="false">中文</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">英语</div>
+          <div class="ant-select-item-option ant-select-item-option-selected" role="option" aria-selected="true">法语</div>
+          <div class="ant-select-item-option" role="option" aria-selected="false">日语</div>
+        </div>
+      </div>
+
+      <!-- Semantic Mismatch Dropdown: user's major is 地理信息科学, portal only offers 地理学 (inside role="dialog" popover!) -->
+      <div class="field">
+        <label>所学专业</label>
+        <div id="dd-major" class="custom-select-box" role="combobox" aria-expanded="false">
+          <div class="custom-select-trigger"><span class="selected">请选择专业</span></div>
+        </div>
+        <div id="dd-major-popover" class="arco-trigger-popup" role="dialog" hidden>
+          <div class="custom-option" data-option="1">哲学</div>
+          <div class="custom-option" data-option="1">经济学</div>
+          <div class="custom-option" data-option="1">地理学</div>
+          <div class="custom-option" data-option="1">计算机科学与技术</div>
+        </div>
+      </div>
+
+      <!-- AntD v3 Remote-Search Select (Kuaishou style: 0 options until stem "地理" is searched!) -->
+      <div class="field">
+        <label>一级学科</label>
+        <div id="dd-antd3-remote" class="ant-select ant-select-enabled" role="combobox" aria-expanded="false">
+          <div class="ant-select-selection ant-select-selection--single">
+            <div class="ant-select-selection__rendered">
+              <div class="ant-select-selection-selected-value"></div>
+              <input class="ant-select-search__field" type="text" autocomplete="off" value="">
+            </div>
+          </div>
+        </div>
+        <div id="dd-antd3-remote-pop" class="ant-select-dropdown" hidden>
+          <ul class="ant-select-dropdown-menu" role="listbox"></ul>
+        </div>
+      </div>
+
+      <!-- Exact AntD v3 MonthPicker (Kuaishou style: <a> arrows & <a> month cells inside .ant-calendar-picker!) -->
+      <div class="field">
+        <label for="antd3-month">入职时间</label>
+        <span class="ant-calendar-picker">
+          <input id="antd3-month" readonly class="ant-calendar-picker-input ant-input" placeholder="请选择日期" value="">
+          <div id="antd3-cal-pop" class="ant-calendar-picker-container" hidden>
+            <div class="ant-calendar ant-calendar-month">
+              <div class="ant-calendar-month-panel-header">
+                <a class="ant-calendar-month-panel-prev-year-btn" role="button" title="上一年">«</a>
+                <a class="ant-calendar-month-panel-year-select" role="button"><span id="antd3-yr">2026</span></a>
+                <a class="ant-calendar-month-panel-next-year-btn" role="button" title="下一年">»</a>
+              </div>
+              <table class="ant-calendar-month-panel-table"><tbody id="antd3-cal-body"></tbody></table>
+            </div>
+          </div>
+        </span>
+      </div>
+
+      <!-- Missed field intentionally omitted by Phase 2 so Stage 4 AI post-fill verify catches & repairs it! -->
+      <div class="field">
+        <label for="f-phone-verify">联系电话</label>
+        <input id="f-phone-verify" name="phone" type="tel" placeholder="请输入手机号" value="">
+      </div>
+
+      <!-- 2-Panel Side-by-Side RangePicker (Start + End in ONE popup that stays open after clicking Start!) -->
+      <div class="field">
+        <label>实习起止时间</label>
+        <div id="range-picker" class="ant-picker ant-picker-range">
+          <input id="range-start" type="text" readonly placeholder="开始年月" value="">
+          <span>~</span>
+          <input id="range-end" type="text" readonly placeholder="结束年月" value="">
+          <div id="range-popup" class="ant-picker-dropdown" hidden style="width: 460px;">
+            <div style="display:flex; gap:12px;">
+              <div class="ant-picker-panel" id="rp-left">
+                <div class="ant-picker-header">
+                  <button type="button" class="ant-picker-header-super-prev-btn">«</button>
+                  <span class="ant-picker-header-view" id="rp-left-yr">2025年</span>
+                  <span></span>
+                </div>
+                <table class="ant-picker-month-panel"><tbody id="rp-left-body"></tbody></table>
+              </div>
+              <div class="ant-picker-panel" id="rp-right">
+                <div class="ant-picker-header">
+                  <span></span>
+                  <span class="ant-picker-header-view" id="rp-right-yr">2026年</span>
+                  <button type="button" class="ant-picker-header-super-next-btn">»</button>
+                </div>
+                <table class="ant-picker-month-panel"><tbody id="rp-right-body"></tbody></table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Readonly Calendar Popup Picker (pre-filled 2020-01 -> must navigate to 2023-09) -->
+      <div class="field">
+        <label for="date-start">入学时间</label>
+        <div class="ant-picker">
+          <input id="date-start" type="text" readonly placeholder="请选择年月" value="2020-01" aria-controls="cal-start">
+          <div id="cal-start" class="ant-picker-dropdown" hidden>
+            <div class="ant-picker-header">
+              <button type="button" class="ant-picker-header-super-prev-btn">«</button>
+              <span class="ant-picker-header-view">2026年</span>
+              <button type="button" class="ant-picker-header-super-next-btn">»</button>
+            </div>
+            <table class="ant-picker-month-panel"><tbody id="cal-start-body"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editable dot-separated Date Picker (placeholder YYYY.MM -> 2025.06) -->
+      <div class="field">
+        <label for="date-grad">毕业时间</label>
+        <div class="ant-picker">
+          <input id="date-grad" type="text" placeholder="YYYY.MM" value="2021.06">
+        </div>
+      </div>
+
+      <!-- Present/至今 Checkbox alongside End Date -->
+      <div class="field ant-form-item">
+        <label for="date-end">结束时间</label>
+        <div>
+          <input id="date-end" type="text" placeholder="YYYY-MM" value="">
+          <label><input id="chk-present" type="checkbox"> 至今</label>
+        </div>
+      </div>
+
+      <!-- Zero-Known-Class Obfuscated Dropdown (NO role="option", NO ant-*/el-*/arco-* classes!) -->
+      <div class="field">
+        <label>期望工作模式</label>
+        <div class="x9a_wrap">
+          <div id="dd-obf" class="x9a_box" role="combobox" aria-expanded="false"><span class="x9a_val">请选择模式</span></div>
+          <div id="dd-obf-pop" class="x9a_pop" hidden>
+            <div class="x9a_row">现场办公</div>
+            <div class="x9a_row">混合办公</div>
+            <div class="x9a_row">远程办公</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unconventional Obfuscated Zero-Table CSS-Grid Calendar (NO <table>, NO known arrow text -> forces Stage 3.6 AI Calendar Planner!) -->
+      <div class="field">
+        <label for="obf-cal-inp">最早到岗年月</label>
+        <div class="z7q_wrap">
+          <input id="obf-cal-inp" type="text" readonly placeholder="请选择到岗年月" value="">
+          <div id="obf-cal-pop" class="z7q_pop" hidden>
+            <div class="z7q_head">
+              <button type="button" class="z7q_back">往前</button>
+              <span class="z7q_yr">2026年</span>
+              <button type="button" class="z7q_fwd">往后</button>
+            </div>
+            <div class="z7q_grid" id="obf-cal-grid"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Readonly Calendar with NO "至今" anywhere -> must fallback to TODAY's date when given "至今"! -->
+      <div class="field">
+        <label for="cal-present-today">在职截止时间</label>
+        <div class="ant-picker">
+          <input id="cal-present-today" type="text" readonly placeholder="请选择年月" value="">
+          <div id="cal-present-today-pop" class="ant-picker-dropdown" hidden>
+            <div class="ant-picker-header">
+              <button type="button" class="ant-picker-header-super-prev-btn">«</button>
+              <span class="ant-picker-header-view" id="cpt-yr">2024年</span>
+              <button type="button" class="ant-picker-header-super-next-btn">»</button>
+            </div>
+            <table class="ant-picker-month-panel"><tbody id="cpt-body"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Readonly Calendar with IN-POPUP "至今" footer button (NO external checkbox!) -->
+      <div class="field">
+        <label for="cal-present-popup">在读截止时间</label>
+        <div class="ant-picker">
+          <input id="cal-present-popup" type="text" readonly placeholder="请选择年月" value="">
+          <div id="cal-present-popup-pop" class="ant-picker-dropdown" hidden>
+            <div class="ant-picker-header">
+              <button type="button" class="ant-picker-header-super-prev-btn">«</button>
+              <span class="ant-picker-header-view">2026年</span>
+              <button type="button" class="ant-picker-header-super-next-btn">»</button>
+            </div>
+            <table class="ant-picker-month-panel"><tbody id="cpp-body"></tbody></table>
+            <div style="text-align:right;padding-top:6px;border-top:1px solid #e2e8f0;">
+              <button type="button" id="cpp-present-btn">至今</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Non-readonly Calendar that REJECTS typed text & opens calendar on focus/click (tests zero double-click fighting!) -->
+      <div class="field">
+        <label for="cal-editable-reject">研究开始时间</label>
+        <div class="ant-picker">
+          <input id="cal-editable-reject" type="text" placeholder="请选择开始时间" value="">
+          <div id="cal-editable-reject-pop" class="ant-picker-dropdown" hidden>
+            <div class="ant-picker-header">
+              <button type="button" class="ant-picker-header-super-prev-btn">«</button>
+              <span class="ant-picker-header-view" id="cer-yr">2026年</span>
+              <button type="button" class="ant-picker-header-super-next-btn">»</button>
+            </div>
+            <table class="ant-picker-month-panel"><tbody id="cer-body"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Moka-style Virtualized Dropdown: outer wrapper ignores click (MUST click inner arrow button!), each row individually wrapped in position:absolute div! -->
+      <div class="field">
+        <label>语言等级</label>
+        <div class="moka_wrap">
+          <div id="dd-moka-virt" class="moka_box" role="combobox" aria-expanded="false">
+            <span class="moka_val">请选择等级</span>
+            <button type="button" class="moka_arrow" aria-label="展开等级">▾</button>
+          </div>
+          <div id="dd-moka-virt-pop" class="moka_pop" hidden>
+            <div class="moka_vrow" style="top:0px"><button type="button" class="moka_vbtn">基础</button></div>
+            <div class="moka_vrow" style="top:34px"><button type="button" class="moka_vbtn">流利</button></div>
+            <div class="moka_vrow" style="top:68px"><button type="button" class="moka_vbtn">母语</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Dynamic Multi-Row Experience Section (starts with ONLY 1 row; resume has 3 projects!) -->
+  <section id="sec-projects">
+    <h2>项目经历</h2>
+    <div id="project-list">
+      <div class="project-card" data-repeat-row>
+        <h4>项目 1</h4>
+        <div class="field"><label>项目名称</label><input class="proj-name" type="text" placeholder="请输入项目名称" value="旧项目名称"></div>
+        <div class="field"><label>项目角色</label><input class="proj-role" type="text" placeholder="请输入项目角色" value=""></div>
+      </div>
+    </div>
+    <button id="btn-add-project" type="button" class="add-btn">+ 添加项目</button>
+  </section>
+
+  <script>
+    window.fileChanged = [];
+    document.getElementById('file-resume').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) window.fileChanged.push({ id: 'file-resume', name: f.name, size: f.size });
+    });
+
+    // Single select helper
+    function wireSingleSelect(boxId, listId) {
+      const box = document.getElementById(boxId);
+      const list = document.getElementById(listId);
+      const selector = box.querySelector('.ant-select-selector');
+      const searchInp = box.querySelector('input[type="search"]');
+      box.addEventListener('click', () => {
+        const open = list.hidden;
+        list.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+        // Simulate real React/Vue select dispatching a synthetic internal input event on open/close (must NOT abort later dropdown probes!)
+        if (searchInp) searchInp.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      if (searchInp) {
+        searchInp.addEventListener('input', () => {
+          const q = searchInp.value.trim();
+          for (const opt of list.querySelectorAll('.ant-select-item-option')) {
+            opt.hidden = !!q && !opt.textContent.includes(q);
+          }
+        });
+      }
+      list.addEventListener('click', (e) => {
+        const opt = e.target.closest('.ant-select-item-option');
+        if (!opt) return;
+        for (const o of list.querySelectorAll('.ant-select-item-option')) {
+          o.classList.remove('ant-select-item-option-selected');
+          o.setAttribute('aria-selected', 'false');
+        }
+        opt.classList.add('ant-select-item-option-selected');
+        opt.setAttribute('aria-selected', 'true');
+        selector.querySelector('.ant-select-selection-item').textContent = opt.textContent.trim();
+        list.hidden = true;
+        box.setAttribute('aria-expanded', 'false');
+      });
+    }
+    wireSingleSelect('dd-degree', 'dd-degree-list');
+    wireSingleSelect('dd-city', 'dd-city-list');
+
+    // Multi-select helper with tag removal
+    (function wireMultiSelect() {
+      const box = document.getElementById('dd-lang');
+      const list = document.getElementById('dd-lang-list');
+      const overflow = box.querySelector('.ant-select-selection-overflow');
+      function renderTags() {
+        const selected = [...list.querySelectorAll('.ant-select-item-option[aria-selected="true"]')].map(o => o.textContent.trim());
+        overflow.innerHTML = selected.map(v => `<span class="ant-select-selection-item" data-val="${v}">${v}<span class="ant-select-selection-item-remove">×</span></span>`).join('');
+      }
+      box.addEventListener('click', (e) => {
+        const rem = e.target.closest('.ant-select-selection-item-remove');
+        if (rem) {
+          e.stopPropagation();
+          const val = rem.parentElement.getAttribute('data-val');
+          for (const o of list.querySelectorAll('.ant-select-item-option')) {
+            if (o.textContent.trim() === val) {
+              o.classList.remove('ant-select-item-option-selected');
+              o.setAttribute('aria-selected', 'false');
+            }
+          }
+          renderTags();
+          return;
+        }
+        const open = list.hidden;
+        list.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+      });
+      list.addEventListener('click', (e) => {
+        const opt = e.target.closest('.ant-select-item-option');
+        if (!opt) return;
+        const on = opt.getAttribute('aria-selected') === 'true';
+        opt.setAttribute('aria-selected', String(!on));
+        opt.classList.toggle('ant-select-item-option-selected', !on);
+        renderTags();
+      });
+    })();
+
+    // Custom dialog-wrapped major dropdown (NO aria-controls, rendered inside role="dialog"!)
+    (function wireMajorSelect() {
+      const box = document.getElementById('dd-major');
+      const pop = document.getElementById('dd-major-popover');
+      const disp = box.querySelector('.selected');
+      box.addEventListener('click', () => {
+        const open = pop.hidden;
+        pop.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+      });
+      pop.addEventListener('click', (e) => {
+        const opt = e.target.closest('.custom-option');
+        if (!opt) return;
+        disp.textContent = opt.textContent.trim();
+        pop.hidden = true;
+        box.setAttribute('aria-expanded', 'false');
+      });
+    })();
+
+    // AntD v3 Remote-Search Select: returns unrelated default popular majors when empty, 0 for "地理信息科学",
+    // and ["地理学","地理科学"] when searching stem "地理" (tests keyword probing even on non-empty default popular list!)
+    (function wireAntd3Remote() {
+      const box = document.getElementById('dd-antd3-remote');
+      const sel = box.querySelector('.ant-select-selection');
+      const disp = box.querySelector('.ant-select-selection-selected-value');
+      const inp = box.querySelector('.ant-select-search__field');
+      const pop = document.getElementById('dd-antd3-remote-pop');
+      const ul = pop.querySelector('ul');
+      const defaultPopular = ['计算机科学与技术', '经济学', '软件工程'];
+      const serverDB = ['地理学', '地理科学', '计算机科学与技术', '经济学', '软件工程'];
+      function render(q) {
+        const s = (q || '').trim();
+        const hits = !s ? defaultPopular : (s.length >= 2 ? serverDB.filter(x => x.includes(s)) : []);
+        ul.innerHTML = hits.map(x => `<li role="option" class="ant-select-dropdown-menu-item">${x}</li>`).join('');
+      }
+      sel.addEventListener('click', () => {
+        const open = pop.hidden;
+        pop.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+        if (open) render(inp.value);
+      });
+      inp.addEventListener('input', () => render(inp.value));
+      ul.addEventListener('click', (e) => {
+        const li = e.target.closest('.ant-select-dropdown-menu-item');
+        if (!li) return;
+        for (const o of ul.querySelectorAll('li')) o.classList.remove('ant-select-dropdown-menu-item-selected');
+        li.classList.add('ant-select-dropdown-menu-item-selected');
+        disp.textContent = li.textContent.trim();
+        pop.hidden = true;
+        box.setAttribute('aria-expanded', 'false');
+      });
+    })();
+
+    // Exact AntD v3 MonthPicker using <a> prev/next year buttons and <a> Chinese month cells ("九月")
+    (function wireAntd3Month() {
+      const inp = document.getElementById('antd3-month');
+      const pop = document.getElementById('antd3-cal-pop');
+      const yrSpan = document.getElementById('antd3-yr');
+      const tbody = document.getElementById('antd3-cal-body');
+      const zhMonths = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+      let yr = 2026;
+      function draw() {
+        yrSpan.textContent = String(yr);
+        tbody.innerHTML = '';
+        for (let r = 0; r < 4; r++) {
+          const tr = document.createElement('tr');
+          for (let c = 0; c < 3; c++) {
+            const idx = r * 3 + c;
+            const td = document.createElement('td');
+            td.className = 'ant-calendar-month-panel-cell';
+            td.setAttribute('role', 'gridcell');
+            td.title = zhMonths[idx];
+            td.innerHTML = `<a class="ant-calendar-month-panel-month">${zhMonths[idx]}</a>`;
+            td.addEventListener('click', () => {
+              inp.value = `${yr}-${String(idx + 1).padStart(2, '0')}`;
+              inp.dispatchEvent(new Event('change', { bubbles: true }));
+              pop.hidden = true;
+            });
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+      draw();
+      inp.addEventListener('click', () => { pop.hidden = false; });
+      pop.querySelector('.ant-calendar-month-panel-prev-year-btn').addEventListener('click', () => { yr--; draw(); });
+      pop.querySelector('.ant-calendar-month-panel-next-year-btn').addEventListener('click', () => { yr++; draw(); });
+    })();
+
+    // 2-Panel AntD-style RangePicker: stays open after clicking Start, commits BOTH Start & End on 2nd click!
+    (function wireRangePicker() {
+      const startInp = document.getElementById('range-start');
+      const endInp = document.getElementById('range-end');
+      const pop = document.getElementById('range-popup');
+      const leftYr = document.getElementById('rp-left-yr');
+      const rightYr = document.getElementById('rp-right-yr');
+      const leftBody = document.getElementById('rp-left-body');
+      const rightBody = document.getElementById('rp-right-body');
+      let baseYear = 2025;
+      let activeSlot = 'start';
+      let tempStart = '';
+
+      function renderPanel(tbody, yr) {
+        tbody.innerHTML = '';
+        for (let r = 0; r < 4; r++) {
+          const tr = document.createElement('tr');
+          for (let c = 0; c < 3; c++) {
+            const m = r * 3 + c + 1;
+            const ym = `${yr}-${String(m).padStart(2, '0')}`;
+            const td = document.createElement('td');
+            td.className = 'ant-picker-cell';
+            td.innerHTML = `<div class="ant-picker-cell-inner">${m}月</div>`;
+            td.addEventListener('click', () => {
+              if (activeSlot === 'start') {
+                tempStart = ym;
+                startInp.value = ym;
+                activeSlot = 'end';
+                endInp.focus();
+                // Popup STAYS OPEN for end date!
+              } else {
+                startInp.value = tempStart || startInp.value;
+                endInp.value = ym;
+                startInp.dispatchEvent(new Event('change', { bubbles: true }));
+                endInp.dispatchEvent(new Event('change', { bubbles: true }));
+                pop.hidden = true;
+              }
+            });
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+      function draw() {
+        leftYr.textContent = `${baseYear}年`;
+        rightYr.textContent = `${baseYear + 1}年`;
+        renderPanel(leftBody, baseYear);
+        renderPanel(rightBody, baseYear + 1);
+      }
+      draw();
+      startInp.addEventListener('click', () => { activeSlot = 'start'; pop.hidden = false; });
+      endInp.addEventListener('click', () => { activeSlot = 'end'; pop.hidden = false; });
+      pop.querySelector('.ant-picker-header-super-prev-btn').addEventListener('click', () => { baseYear--; draw(); });
+      pop.querySelector('.ant-picker-header-super-next-btn').addEventListener('click', () => { baseYear++; draw(); });
+      // Escape cancels uncommitted start date just like real AntD RangePicker!
+      const cancelEsc = (e) => {
+        if (e.key === 'Escape' && !pop.hidden) {
+          pop.hidden = true;
+          if (!endInp.value) { startInp.value = ''; tempStart = ''; }
+        }
+      };
+      startInp.addEventListener('keydown', cancelEsc);
+      endInp.addEventListener('keydown', cancelEsc);
+    })();
+
+    // Readonly month calendar popup (starts at year 2026)
+    (function wireCalendar() {
+      const inp = document.getElementById('date-start');
+      const cal = document.getElementById('cal-start');
+      const head = cal.querySelector('.ant-picker-header-view');
+      const body = document.getElementById('cal-start-body');
+      let year = 2026;
+      function draw() {
+        head.textContent = `${year}年`;
+        body.innerHTML = '';
+        for (let r = 0; r < 4; r++) {
+          const tr = document.createElement('tr');
+          for (let c = 0; c < 3; c++) {
+            const m = r * 3 + c + 1;
+            const ym = `${year}-${String(m).padStart(2, '0')}`;
+            const td = document.createElement('td');
+            td.className = 'ant-picker-cell';
+            td.title = ym;
+            td.innerHTML = `<div class="ant-picker-cell-inner">${m}月</div>`;
+            td.addEventListener('click', () => {
+              inp.value = ym;
+              inp.dispatchEvent(new Event('change', { bubbles: true }));
+              cal.hidden = true;
+            });
+            tr.appendChild(td);
+          }
+          body.appendChild(tr);
+        }
+      }
+      draw();
+      inp.addEventListener('click', () => { cal.hidden = false; });
+      cal.querySelector('.ant-picker-header-super-prev-btn').addEventListener('click', () => { year--; draw(); });
+      cal.querySelector('.ant-picker-header-super-next-btn').addEventListener('click', () => { year++; draw(); });
+    })();
+
+    // Zero-known-class obfuscated dropdown (NO role="option", NO aria-controls, NO library CSS classes!)
+    (function wireObfSelect() {
+      const box = document.getElementById('dd-obf');
+      const pop = document.getElementById('dd-obf-pop');
+      const val = box.querySelector('.x9a_val');
+      box.addEventListener('click', () => {
+        const open = pop.hidden;
+        pop.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+      });
+      pop.addEventListener('click', (e) => {
+        const row = e.target.closest('.x9a_row');
+        if (!row) return;
+        val.textContent = row.textContent.trim();
+        pop.hidden = true;
+        box.setAttribute('aria-expanded', 'false');
+      });
+    })();
+
+    // Unconventional zero-table CSS-grid calendar with custom labels "往前"/"往后" (forces Stage 3.6 AI Calendar Planner!)
+    (function wireObfCalendar() {
+      const inp = document.getElementById('obf-cal-inp');
+      const pop = document.getElementById('obf-cal-pop');
+      const yrEl = pop.querySelector('.z7q_yr');
+      const grid = document.getElementById('obf-cal-grid');
+      let yr = 2026;
+      function draw() {
+        yrEl.textContent = `${yr}年`;
+        grid.innerHTML = '';
+        for (let m = 1; m <= 12; m++) {
+          const cell = document.createElement('div');
+          cell.className = 'z7q_cell';
+          cell.textContent = `${m}月`;
+          cell.addEventListener('click', () => {
+            inp.value = `${yr}-${String(m).padStart(2, '0')}`;
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+            pop.hidden = true;
+          });
+          grid.appendChild(cell);
+        }
+      }
+      draw();
+      inp.addEventListener('click', () => { pop.hidden = false; });
+      pop.querySelector('.z7q_back').addEventListener('click', () => { yr--; draw(); });
+      pop.querySelector('.z7q_fwd').addEventListener('click', () => { yr++; draw(); });
+    })();
+
+    // Readonly calendar with NO "至今" button (starts at 2024) -> tests fallback to TODAY's year-month!
+    (function wirePresentTodayFallback() {
+      const inp = document.getElementById('cal-present-today');
+      const pop = document.getElementById('cal-present-today-pop');
+      const yrEl = document.getElementById('cpt-yr');
+      const tbody = document.getElementById('cpt-body');
+      let yr = 2024;
+      function draw() {
+        yrEl.textContent = `${yr}年`;
+        tbody.innerHTML = '';
+        for (let r = 0; r < 4; r++) {
+          const tr = document.createElement('tr');
+          for (let c = 0; c < 3; c++) {
+            const m = r * 3 + c + 1;
+            const td = document.createElement('td');
+            td.textContent = `${m}月`;
+            td.addEventListener('click', () => {
+              inp.value = `${yr}-${String(m).padStart(2, '0')}`;
+              inp.dispatchEvent(new Event('change', { bubbles: true }));
+              pop.hidden = true;
+            });
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+      draw();
+      inp.addEventListener('click', () => { pop.hidden = false; });
+      pop.querySelector('.ant-picker-header-super-prev-btn').addEventListener('click', () => { yr--; draw(); });
+      pop.querySelector('.ant-picker-header-super-next-btn').addEventListener('click', () => { yr++; draw(); });
+    })();
+
+    // Readonly calendar with IN-POPUP "至今" button in footer
+    (function wirePresentPopupBtn() {
+      const inp = document.getElementById('cal-present-popup');
+      const pop = document.getElementById('cal-present-popup-pop');
+      const tbody = document.getElementById('cpp-body');
+      for (let r = 0; r < 4; r++) {
+        const tr = document.createElement('tr');
+        for (let c = 0; c < 3; c++) {
+          const m = r * 3 + c + 1;
+          const td = document.createElement('td');
+          td.textContent = `${m}月`;
+          td.addEventListener('click', () => { inp.value = `2026-${String(m).padStart(2, '0')}`; pop.hidden = true; });
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      inp.addEventListener('click', () => { pop.hidden = false; });
+      document.getElementById('cpp-present-btn').addEventListener('click', () => {
+        inp.value = '至今';
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+        pop.hidden = true;
+      });
+    })();
+
+    // Non-readonly input that clears typed text on blur/Enter and toggles popup on click!
+    (function wireEditableRejectCalendar() {
+      const inp = document.getElementById('cal-editable-reject');
+      const pop = document.getElementById('cal-editable-reject-pop');
+      const yrEl = document.getElementById('cer-yr');
+      const tbody = document.getElementById('cer-body');
+      let yr = 2026;
+      let committed = '';
+      function draw() {
+        yrEl.textContent = `${yr}年`;
+        tbody.innerHTML = '';
+        for (let r = 0; r < 4; r++) {
+          const tr = document.createElement('tr');
+          for (let c = 0; c < 3; c++) {
+            const m = r * 3 + c + 1;
+            const td = document.createElement('td');
+            td.textContent = `${m}月`;
+            td.addEventListener('click', () => {
+              committed = `${yr}-${String(m).padStart(2, '0')}`;
+              inp.value = committed;
+              inp.dispatchEvent(new Event('change', { bubbles: true }));
+              pop.hidden = true;
+            });
+            tr.appendChild(td);
+          }
+          tbody.appendChild(tr);
+        }
+      }
+      draw();
+      inp.addEventListener('focus', () => { pop.hidden = false; });
+      inp.addEventListener('click', () => { pop.hidden = !pop.hidden; });
+      inp.addEventListener('blur', () => { if (inp.value !== committed) inp.value = committed; });
+      pop.querySelector('.ant-picker-header-super-prev-btn').addEventListener('click', () => { yr--; draw(); });
+      pop.querySelector('.ant-picker-header-super-next-btn').addEventListener('click', () => { yr++; draw(); });
+    })();
+
+    // Moka-style virtualized dropdown: ONLY inner arrow button opens popup; each option wrapped in its own positioned div + button!
+    (function wireMokaVirtualized() {
+      const box = document.getElementById('dd-moka-virt');
+      const arrow = box.querySelector('.moka_arrow');
+      const val = box.querySelector('.moka_val');
+      const pop = document.getElementById('dd-moka-virt-pop');
+      arrow.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = pop.hidden;
+        pop.hidden = !open;
+        box.setAttribute('aria-expanded', String(open));
+      });
+      pop.addEventListener('click', (e) => {
+        const btn = e.target.closest('.moka_vbtn');
+        if (!btn) return;
+        val.textContent = btn.textContent.trim();
+        pop.hidden = true;
+        box.setAttribute('aria-expanded', 'false');
+      });
+    })();
+
+    // Dynamic add project row button
+    window.projectAdds = 0;
+    document.getElementById('btn-add-project').addEventListener('click', () => {
+      window.projectAdds++;
+      const idx = document.querySelectorAll('#project-list .project-card').length + 1;
+      const card = document.createElement('div');
+      card.className = 'project-card';
+      card.setAttribute('data-repeat-row', '');
+      card.innerHTML = `
+        <h4>项目 ${idx}</h4>
+        <div class="field"><label>项目名称</label><input class="proj-name" type="text" placeholder="请输入项目名称" value=""></div>
+        <div class="field"><label>项目角色</label><input class="proj-role" type="text" placeholder="请输入项目角色" value=""></div>
+      `;
+      document.getElementById('project-list').appendChild(card);
+    });
+  </script>
+</body>
+</html>

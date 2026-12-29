@@ -120,25 +120,27 @@
   font-weight: 400;
 }
 .career-item:hover {
-  border-color: #bfb4ee;
-  box-shadow: 0 3px 12px #44309e09;
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
 }
 .career-icon {
   display: grid;
   place-items: center;
-  background: var(--brand-light);
-  color: var(--brand);
-  height: 44px;
-  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  height: 40px;
+  border-radius: 10px;
   font-weight: 700;
-  font-size: 20px;
+  font-size: 16px;
 }
 .career b {
-  background: #efedff;
-  color: #5543ad;
-  padding: 5px 11px;
-  border-radius: 20px;
-  font-size: 14px;
+  background: var(--brand-light);
+  color: var(--brand);
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .career-panel,
 .career-stack {

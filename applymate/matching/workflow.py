@@ -10,12 +10,15 @@ from langsmith import tracing_context
 from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict
 
+from matching.form_privacy import public_payload
 from bridge_protocol import ScanField, ScanPayload, decode_json
 from config import create_model_client, load_settings
+from matching.agent import run_ai_matching_agent
 from matching.education import DERIVED, EDUCATION, education_answer
 from matching.fields import STANDARDS, acceptable, contextual_keys, supplement_key
 from matching.form_skill import CONTEST, allowed_suggestion, competition_view, contest_fact, retrieve
 from matching.jd import compare_jd
+from matching.knowledge_sync import recall_from_library, split_record_details
 from matching.records import FORM_TABLES, bind_records, degree_level, stated_fact
 from matching.schemas import RecordContext
 from matching.schemas import Evidence, FieldKey, FieldResult, JDReport, ResumeCoverage, Screening, Supplement
@@ -61,7 +64,7 @@ def call_qwen(fields: list[ScanField]) -> dict[str, str]:
             model=settings['DASHSCOPE_MODEL'],
             response_format={'type': 'json_schema', 'json_schema': {'name': 'form_field_meanings', 'strict': True, 'schema': schema}},
             extra_body={'enable_thinking': False},
-            messages=[{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps({'fields': data}, ensure_ascii=False)}],
+            messages=[{'role': 'system', 'content': system}, {'role': 'user', 'content': json.dumps(public_payload({'fields': data}), ensure_ascii=False)}],
         )
     if not result.choices:
         raise ValueError('empty output')
@@ -88,6 +91,7 @@ class State(TypedDict):
     candidates: NotRequired[dict[str, list[Evidence]]]
     verified: NotRequired[dict[str, tuple[str, list[Evidence], str | list[str] | None, str]]]
     results: NotRequired[list[FieldResult]]
+    agent_done: NotRequired[bool]
     coverage: NotRequired[list[ResumeCoverage]]
     jd_text: str | None
     jd: NotRequired[JDReport]
@@ -96,6 +100,23 @@ class State(TypedDict):
 def load_inputs(state: State):
     fields, screening = screen(contextual_fields(state['scan'].fields) if state['scan'] else [])
     return {'fields': fields, 'screening': screening}
+
+
+def ai_agent_match(state: State):
+    """Primary AI-Native Matching Agent: replaces V1 dead field-identification rules whenever LLM is available."""
+    fields = state.get('fields') or []
+    if not fields:
+        return {'results': [], 'engine': 'ai', 'agent_done': True}
+    page = state['scan'].page if state['scan'] else None
+    meta = {
+        'company': page.company if page else None,
+        'job_title': page.job_title if page else None,
+        'domain': page.domain if page else None,
+    }
+    res = run_ai_matching_agent(fields, state['resume'], state['supplements'], meta)
+    if res is not None:
+        return {'results': res, 'engine': 'ai', 'agent_done': True}
+    return {'agent_done': False}
 
 
 def standardize(state: State):
@@ -176,52 +197,74 @@ def format_value(value, field, key):
             return choices[0]
     if not STANDARDS[key].resume_path.endswith('date'):
         return value
-    # Only reduce precision explicitly requested by the form. Never invent a day.
-    parts = re.fullmatch(r'(\d{4})[-./年](\d{1,2})(?:[-./月](\d{1,2})日?|月)?', value.strip())
+    # A day can be discarded only for explicitly coarse controls.
+    text = re.sub(r'\s+', '', value)
+    parts = re.fullmatch(r'(\d{4})[-./年](\d{1,2})(?:[-./月](\d{1,2})[日号]?|月)?', text)
     if not parts:
         if field.type == 'text' and value.strip() not in {'至今','在读','在职','Present'}:
             raise ValueError('时间精度不足')
         return value
     year, month, day = parts.groups()
-    parsed = date(int(year), int(month), int(day or 1)).isoformat()
-    if re.search(r'年份|毕业年$|\byear\b', normalized(field.label)):
-        return year
-    if field.type == 'text':
-        hint = (field.placeholder or '').lower()
-        if ('dd' in hint or '日' in hint) and not day:
+    parsed = date(int(year), int(month), int(day) if day else 1).isoformat()
+    if field.type == 'date':
+        if not day:
             raise ValueError('未提供具体日期')
-        if 'yyyy/mm' in hint or 'yyyy.mm' in hint:
-            return parsed[:10 if 'dd' in hint and day else 7].replace('-', hint[4])
-        if 'yyyy年mm月' in hint:
-            return f'{year}年{int(month):02}月'
-        if 'yyyy-mm' in hint or not day:
-            return parsed if day and 'dd' in hint else parsed[:7]
+        return parsed
     if field.type == 'month':
         return parsed[:7]
-    if field.type == 'date' and day:
-        return parsed
+    if re.search(r'年份|毕业年$|\byear\b', normalized(field.label)):
+        return year
+    if field.type in {'text', 'combobox', 'listbox'}:
+        hint = (field.placeholder or field.format_hint or '').lower().replace(' ', '')
+        needs_day = bool(re.search(r'dd|月日|月d日|精确到日', hint))
+        if needs_day and not day:
+            raise ValueError('未提供具体日期')
+        with_day = day and (needs_day or not re.search(r'yyyy[-./年]mm|年月|月份',hint))
+        canonical = parsed if with_day else parsed[:7]
+        if '年' in hint and '月' in hint:
+            return f'{year}年{int(month):02}月' + (f'{int(day):02}日' if with_day else '')
+        if 'yyyy/mm' in hint or 'yyyy.mm' in hint:
+            return canonical.replace('-', '/' if 'yyyy/mm' in hint else '.')
+        return canonical
     return value
 
 
 # Split a description only if the form asks for separate facts about the same row.
 # Keep exact resume lines; never turn a general project description into personal duties.
 DETAIL_PARTS = {
-    'project_duties': ('project_details', re.compile(r'^(?:项目职责|个人职责|本人职责|个人贡献|分工|(?:本人|我)?(?:主要)?(?:负责|主导|独立完成|承担)|responsibilities\b|led\b|owned\b)', re.I)),
-    'work_results': ('work_details', re.compile(r'^(?:实习成果|工作业绩|主要业绩|工作成果|核心成果|成果|业绩|结果|成效|achievements?\b|results?\b)', re.I)),
+    'project_duties': ('project_details', re.compile(r'^(?:项目职责|个人职责|本人职责|主要职责|个人贡献|分工|核心任务|主要任务|核心工作|主要工作|具体工作|工作内容|负责内容|行动与执行|(?:本人|我)?(?:主要)?(?:负责|主导|独立完成|承担)|responsibilities\b|led\b|owned\b)', re.I)),
+    'project_results': ('project_details', re.compile(r'^(?:项目成果|项目业绩|核心成果|主要成果|核心产出|主要产出|项目产出|落地效果|成果|业绩|成效|产出|achievements?\b|results?\b)', re.I)),
+    'work_duties': ('work_details', re.compile(r'^(?:工作职责|岗位职责|实习职责|主要职责|个人职责|核心职责|负责内容|(?:本人|我)?(?:主要)?(?:负责|主导|独立完成|承担)|responsibilities\b|led\b|owned\b)', re.I)),
+    'work_results': ('work_details', re.compile(r'^(?:实习成果|工作业绩|主要业绩|工作成果|核心成果|项目成果|主要成果|核心产出|主要产出|落地效果|业务成果|成果|业绩|结果|成效|产出|achievements?\b|results?\b)', re.I)),
 }
 
 
 def separate_details(matches, key, siblings):
     if not matches:
         return matches
+    evidence = matches[0]
+    values = evidence.value if isinstance(evidence.value, list) else [evidence.value]
+    lines = [line for value in values for line in value.splitlines() if line.strip()]
+    if not lines:
+        return matches
+
+    # When a work row only has work_duties (+ optional work_results) without a separate work_details box,
+    # treat work_duties as the primary work description so lines like "维护工具" are preserved cleanly.
+    if key == 'work_duties' and 'work_details' not in siblings:
+        if 'work_results' in siblings:
+            res_pat = DETAIL_PARTS['work_results'][1]
+            chosen = [ln for ln in lines if not res_pat.search(ln.lstrip(' •·-*\t'))]
+            return [evidence.model_copy(update={'value': chosen})] if chosen else matches
+        return matches
+
     for part, (general, pattern) in DETAIL_PARTS.items():
         if key != part and not (key == general and part in siblings):
             continue
-        evidence = matches[0]
-        values = evidence.value if isinstance(evidence.value, list) else [evidence.value]
-        chosen = [line for value in values for line in value.splitlines() if line.strip() and
-                  bool(pattern.search(line.lstrip(' •·-*\t'))) == (key == part)]
-        return [evidence.model_copy(update={'value': chosen})] if chosen else []
+        chosen = [ln for ln in lines if bool(pattern.search(ln.lstrip(' •·-*\t'))) == (key == part)]
+        if chosen:
+            return [evidence.model_copy(update={'value': chosen})]
+        # Never blank out the primary description box if every bullet already starts with a duty/result heading.
+        return matches if key == general else []
     return matches
 
 
@@ -248,6 +291,14 @@ def match_data(state: State):
             scopes[field.field_key] = scope
         lookup = supplement_key(key, field.label or '', options_for(field), scope)
         supplemental = state['supplements'].get(lookup)
+        if supplemental is None and key not in {'work_auth', 'visa', 'salary', 'unknown', 'application', 'referral'}:
+            supplemental = state['supplements'].get(key)
+        if supplemental is None and field.label:
+            norm_lbl = normalized(field.label)
+            supplemental = next(
+                (s for s in state['supplements'].values() if s.reusable and normalized(s.label) == norm_lbl),
+                None,
+            )
         matches = []
         if key in CONTEST:
             if record and field.label_source != 'unidentified':
@@ -271,8 +322,8 @@ def match_data(state: State):
                 matches.extend(profile_candidates(item.resume_path, profile, version, record))
             if record and item.resume_path.endswith('.description'):
                 matches = separate_details(matches, key, siblings[record.path])
-        if supplemental and supplemental.reusable and item.reusable and (key != 'graduation' or (scope and not matches)):
-            matches.append(Evidence(source='supplement', path=lookup, value=supplemental.value, other=supplemental.other))
+        if supplemental and supplemental.reusable and (item.reusable or key in {'unknown', 'wechat', 'location_preference', 'availability', 'work_mode', 'job_type', 'preferred_role', 'transfer_acceptance'}) and (key != 'graduation' or (scope and not matches)):
+            matches.append(Evidence(source='supplement', path=supplemental.key, value=supplemental.value, other=supplemental.other))
         output[field.field_key] = matches
     return {'contests': contests, 'contest_values': contest_values, 'candidates': output, 'records': records, 'scopes': scopes}
 
@@ -306,7 +357,9 @@ def verify(state: State):
             decision = ('manual', [], None, '请在官网核对声明、授权、敏感信息或特殊控件。')
         elif key == 'application':
             decision = ('application', [], None, '这是岗位申请问题，请用自己的话回答。')
-        elif key == 'unknown':
+        elif key == 'unknown' and not sources and field.type in {'combobox','listbox','select'}:
+            decision = ('confirm', [], None, '未能确认选项，请从官网候选中选择或指定准确名称。')
+        elif key == 'unknown' and not sources:
             decision = ('manual', [], None, '字段含义无法可靠确定，请回官网查看原问题。')
         elif '[]' in (item.resume_path or '') and fid not in state['records']:
             decision = ('manual', [], None, '没有可对应的简历经历，未将官网空白栏作为缺失信息。')
@@ -329,7 +382,13 @@ def verify(state: State):
                     value = education_answer(row, key, field)
                     if field.type == 'combobox' or (field.type == 'select' and all(re.match(r'^(请选择|--|select\b)', c, re.I) for c in choices)):
                         choices = []
-                valid = acceptable(value, field.type, choices)
+                if key == 'skills' and choices and isinstance(value, list):
+                    # Filter resume skills down to options offered by this portal (e.g. 开发语言).
+                    opt_map = {' '.join(o.casefold().split()): o for o in choices}
+                    matched_opts = [opt_map[k] for v in value if (k := ' '.join(v.casefold().split())) in opt_map]
+                    if matched_opts:
+                        value = matched_opts if field.multiple or field.type == 'checkbox' else matched_opts[0]
+                valid = acceptable(value, field.type, choices, multiple=field.multiple)
             except ValueError:
                 decision = ('confirm', sources, None, '已有资料的格式或内容不完全符合官网选项，请确认。')
             else:
@@ -374,7 +433,7 @@ def categorize(state: State):
                 message = '先补充这条经历的名称。' if title_field else '无法定位到具体经历，请先在主简历补齐名称。'
         result.append(FieldResult(
             field_key=field.field_key, label=field.label, standard_key=key, standard_label=STANDARDS[key].label,
-            kind=field.type, options=options_for(field), required=field.required, status=status, evidence=evidence,
+            kind=field.type, options=options_for(field), multiple=field.multiple, collection_status=field.collection_status, required=field.required, status=status, evidence=evidence,
             confidence=field.confidence, target_path=path, record=record, ask=ask, title_field=title_field,
             supplement_scope=state['scopes'].get(field.field_key, ''),
             suggestion=suggestion, reason=message, reusable=STANDARDS[key].reusable and status in {'matched', 'confirm', 'missing'},
@@ -423,6 +482,25 @@ def generate_report(state: State):
     return {'coverage': coverage}
 
 
+def semantic_recall(state: State):
+    if not state.get('fields') or not state.get('results'):
+        return {}
+    split_res = split_record_details(
+        state['fields'],
+        state['results'],
+        state['resume'].profile,
+        state['resume'].version_id,
+    )
+    recalled = recall_from_library(
+        state['fields'],
+        split_res,
+        state['resume'].profile,
+        state['resume'].version_id,
+        state['supplements'],
+    )
+    return {'results': recalled}
+
+
 def analyze_requirements(state: State):
     if not state['jd_text']:
         return {}
@@ -430,13 +508,20 @@ def analyze_requirements(state: State):
 
 
 builder = StateGraph(State)
-steps = [load_inputs, standardize, match_data, verify, categorize, generate_report, analyze_requirements]
-builder.add_edge(START, steps[0].__name__)
-for step in steps:
+nodes = [load_inputs, ai_agent_match, standardize, match_data, verify, categorize, semantic_recall, generate_report, analyze_requirements]
+for step in nodes:
     builder.add_node(step.__name__, step)
-for one, two in zip(steps, steps[1:]):
-    builder.add_edge(one.__name__, two.__name__)
-builder.add_edge(steps[-1].__name__, END)
+builder.add_edge(START, 'load_inputs')
+builder.add_edge('load_inputs', 'ai_agent_match')
+builder.add_conditional_edges(
+    'ai_agent_match',
+    lambda s: 'generate_report' if s.get('agent_done') else 'standardize',
+    {'generate_report': 'generate_report', 'standardize': 'standardize'},
+)
+fallback_steps = ['standardize', 'match_data', 'verify', 'categorize', 'semantic_recall', 'generate_report', 'analyze_requirements']
+for one, two in zip(fallback_steps, fallback_steps[1:]):
+    builder.add_edge(one, two)
+builder.add_edge('analyze_requirements', END)
 graph = builder.compile()
 
 
